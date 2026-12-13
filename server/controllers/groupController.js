@@ -1,7 +1,13 @@
 
+const mongoose = require("mongoose");
 const Group = require("../models/Group");
 const User = require("../models/User");
 const Expense = require("../models/Expense");
+const Settlement = require("../models/Settlement");
+const { invalidateGroupCache } = require("../config/redis");
+
+const escapeRegex = (value) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const isGroupAdmin = (group, userId) => {
   return group.createdBy.equals(userId);
@@ -9,13 +15,48 @@ const isGroupAdmin = (group, userId) => {
 
 const getGroups = async (req, res) => {
   try {
-    const groups = await Group.find({
-      "members.user": req.user._id,
-    })
+    const query = { "members.user": req.user._id };
+    const search =
+      typeof req.query.search === "string" ? req.query.search.trim() : "";
+
+    if (search) {
+      const pattern = new RegExp(escapeRegex(search), "i");
+      query.$or = [{ name: pattern }, { description: pattern }];
+    }
+
+    const hasPagination =
+      req.query.page !== undefined || req.query.limit !== undefined;
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(
+      50,
+      Math.max(1, Number.parseInt(req.query.limit, 10) || 10)
+    );
+
+    const baseQuery = Group.find(query)
       .populate("createdBy", "name email avatarUrl")
       .populate("members.user", "name email avatarUrl")
       .sort({ updatedAt: -1 });
 
+    if (hasPagination) {
+      const [groups, total] = await Promise.all([
+        baseQuery.skip((page - 1) * limit).limit(limit),
+        Group.countDocuments(query),
+      ]);
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+
+      return res.status(200).json({
+        groups,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages,
+          hasMore: page < totalPages,
+        },
+      });
+    }
+
+    const groups = await baseQuery;
     return res.status(200).json({ groups });
   } catch (error) {
     console.error("Get Groups Error:", error);
@@ -28,11 +69,17 @@ const getGroups = async (req, res) => {
 
 const createGroup = async (req, res) => {
   try {
-    const { name, description } = req.body;
+    const { name, description } = req.body || {};
 
-    if (!name?.trim()) {
+    if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
         message: "Group name is required",
+      });
+    }
+
+    if (description !== undefined && typeof description !== "string") {
+      return res.status(400).json({
+        message: "Invalid group description",
       });
     }
 
@@ -63,6 +110,12 @@ const createGroup = async (req, res) => {
 
 const getGroupById = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid group ID",
+      });
+    }
+
     const group = await Group.findById(req.params.id)
       .populate("createdBy", "name email avatarUrl")
       .populate("members.user", "name email avatarUrl");
@@ -97,11 +150,23 @@ const getGroupById = async (req, res) => {
 
 const updateGroup = async (req, res) => {
   try {
-    const { name, description } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid group ID",
+      });
+    }
 
-    if (!name?.trim()) {
+    const { name, description } = req.body || {};
+
+    if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
         message: "Group name is required",
+      });
+    }
+
+    if (description !== undefined && typeof description !== "string") {
+      return res.status(400).json({
+        message: "Invalid group description",
       });
     }
 
@@ -139,6 +204,12 @@ const updateGroup = async (req, res) => {
 
 const deleteGroup = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid group ID",
+      });
+    }
+
     const group = await Group.findById(req.params.id);
 
     if (!group) {
@@ -163,7 +234,9 @@ const deleteGroup = async (req, res) => {
       });
     }
 
+    await Settlement.deleteMany({ group: group._id });
     await group.deleteOne();
+    await invalidateGroupCache(group._id);
 
     return res.status(200).json({
       message: "Group deleted successfully",
@@ -179,9 +252,15 @@ const deleteGroup = async (req, res) => {
 
 const addMember = async (req, res) => {
   try {
-    const { email } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid group ID",
+      });
+    }
 
-    if (!email?.trim()) {
+    const { email } = req.body || {};
+
+    if (typeof email !== "string" || !email.trim()) {
       return res.status(400).json({
         message: "Member email is required",
       });
@@ -227,6 +306,7 @@ const addMember = async (req, res) => {
     });
 
     await group.save();
+    await invalidateGroupCache(group._id);
 
     await group.populate("members.user", "name email avatarUrl");
 
@@ -245,6 +325,15 @@ const addMember = async (req, res) => {
 
 const removeMember = async (req, res) => {
   try {
+    if (
+      !mongoose.Types.ObjectId.isValid(req.params.id) ||
+      !mongoose.Types.ObjectId.isValid(req.params.userId)
+    ) {
+      return res.status(400).json({
+        message: "Invalid group or member ID",
+      });
+    }
+
     const group = await Group.findById(req.params.id);
 
     if (!group) {
@@ -292,9 +381,26 @@ const removeMember = async (req, res) => {
       });
     }
 
+    const hasSettlementHistory = await Settlement.exists({
+      group: group._id,
+      $or: [
+        { from: memberId },
+        { to: memberId },
+        { createdBy: memberId },
+      ],
+    });
+
+    if (hasSettlementHistory) {
+      return res.status(400).json({
+        message:
+          "This member has settlement history and cannot be removed",
+      });
+    }
+
     group.members.splice(memberIndex, 1);
 
     await group.save();
+    await invalidateGroupCache(group._id);
 
     return res.status(200).json({
       message: "Member removed successfully",

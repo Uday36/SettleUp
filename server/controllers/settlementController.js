@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Group = require("../models/Group");
 const Settlement = require("../models/Settlement");
 const { getGroupFinancials } = require("../services/balanceService");
+const { invalidateGroupCache } = require("../config/redis");
 
 const getId = (value) => String(value?._id || value);
 
@@ -46,17 +47,60 @@ const getGroupSettlements = async (req, res) => {
       });
     }
 
-    const settlements = await Settlement.find({
-      group: result.group._id,
-    })
+    const query = { group: result.group._id };
+    const statusFilter =
+      typeof req.query.status === "string" ? req.query.status.trim() : "";
+
+    if (["pending", "completed", "cancelled"].includes(statusFilter)) {
+      query.status = statusFilter;
+    }
+
+    const hasPagination =
+      req.query.page !== undefined || req.query.limit !== undefined;
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(
+      100,
+      Math.max(1, Number.parseInt(req.query.limit, 10) || 10)
+    );
+
+    const baseQuery = Settlement.find(query)
       .populate("from", "name email avatarUrl")
       .populate("to", "name email avatarUrl")
       .populate("createdBy", "name email avatarUrl")
       .sort({ createdAt: -1 });
 
+    if (hasPagination) {
+      const [settlements, total] = await Promise.all([
+        baseQuery.skip((page - 1) * limit).limit(limit),
+        Settlement.countDocuments(query),
+      ]);
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+
+      return res.status(200).json({
+        success: true,
+        data: settlements,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages,
+          hasMore: page < totalPages,
+        },
+      });
+    }
+
+    const settlements = await baseQuery;
+
     return res.status(200).json({
       success: true,
       data: settlements,
+      pagination: {
+        page: 1,
+        limit: settlements.length,
+        total: settlements.length,
+        totalPages: 1,
+        hasMore: false,
+      },
     });
   } catch (error) {
     console.error("[GET SETTLEMENTS ERROR]", error);
@@ -191,6 +235,8 @@ const createSettlement = async (req, res) => {
       createdBy: fromId,
     });
 
+    await invalidateGroupCache(result.group._id);
+
     const populatedSettlement = await Settlement.findById(
       settlement._id
     )
@@ -289,6 +335,8 @@ const confirmSettlement = async (req, res) => {
       });
     }
 
+    await invalidateGroupCache(settlement.group);
+
     const updatedSettlement = await Settlement.findById(
       confirmedSettlement._id
     )
@@ -345,6 +393,7 @@ const cancelSettlement = async (req, res) => {
 
     settlement.status = "cancelled";
     await settlement.save();
+    await invalidateGroupCache(settlement.group);
 
     return res.status(200).json({
       success: true,

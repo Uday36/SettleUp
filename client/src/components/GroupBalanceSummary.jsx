@@ -47,9 +47,16 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
 
   const [financials, setFinancials] = useState(null);
   const [settlements, setSettlements] = useState([]);
+  const [settlementStatusFilter, setSettlementStatusFilter] = useState("");
   const [visibleSettlementCount, setVisibleSettlementCount] = useState(
     INITIAL_SETTLEMENT_COUNT
   );
+  const [settlementPagination, setSettlementPagination] = useState({
+    total: 0,
+    hasMore: false,
+  });
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const [activeModal, setActiveModal] = useState(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState("");
@@ -59,19 +66,40 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
   const currentUserId = getUserId(user?.id || user?._id);
   const groupId = group?._id;
 
+  const loadSettlementHistory = useCallback(async () => {
+    if (!groupId) return;
+
+    try {
+      setHistoryLoading(true);
+      setHistoryError("");
+      const params = { page: 1, limit: visibleSettlementCount };
+      if (settlementStatusFilter) params.status = settlementStatusFilter;
+
+      const settlementResponse = await getGroupSettlements(groupId, params);
+      setSettlements(settlementResponse.data || []);
+      if (settlementResponse.pagination) {
+        setSettlementPagination({
+          total: settlementResponse.pagination.total || 0,
+          hasMore: Boolean(settlementResponse.pagination.hasMore),
+        });
+      }
+    } catch (err) {
+      setHistoryError(
+        err.response?.data?.message || "Unable to load settlement history"
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [groupId, settlementStatusFilter, visibleSettlementCount]);
+
   const loadFinancials = useCallback(async () => {
     if (!groupId) return;
 
     try {
       setError("");
 
-      const [balanceResponse, settlementResponse] = await Promise.all([
-        getGroupBalances(groupId),
-        getGroupSettlements(groupId),
-      ]);
-
+      const balanceResponse = await getGroupBalances(groupId);
       setFinancials(balanceResponse.data);
-      setSettlements(settlementResponse.data || []);
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -87,6 +115,12 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadFinancials();
   }, [loadFinancials, refreshTrigger]);
+
+  useEffect(() => {
+    // Load filtered and paginated settlement history from the backend.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadSettlementHistory();
+  }, [loadSettlementHistory, refreshTrigger]);
 
   useEffect(() => {
     if (!activeModal) return;
@@ -119,7 +153,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
       });
 
       setSuccess("Payment request created successfully.");
-      await loadFinancials();
+      await Promise.all([loadFinancials(), loadSettlementHistory()]);
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -139,7 +173,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
       await confirmSettlement(settlementId);
 
       setSuccess("Payment confirmed successfully.");
-      await loadFinancials();
+      await Promise.all([loadFinancials(), loadSettlementHistory()]);
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -159,7 +193,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
       await cancelSettlement(settlementId);
 
       setSuccess("Payment request cancelled.");
-      await loadFinancials();
+      await Promise.all([loadFinancials(), loadSettlementHistory()]);
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -203,7 +237,8 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
     (sum, item) => sum + (item.amountPaise || 0),
     0
   );
-  const completedSettlements = settlements
+  const allGroupSettlements = financials.settlements || [];
+  const completedSettlements = allGroupSettlements
     .filter((item) => item.status === "completed")
     .sort(
       (a, b) =>
@@ -214,7 +249,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
     (sum, item) => sum + (item.amountPaise || 0),
     0
   );
-  const pendingSettlements = settlements.filter(
+  const pendingSettlements = allGroupSettlements.filter(
     (item) => item.status === "pending"
   );
   const outstandingSuggestions = financials.suggestions || [];
@@ -225,10 +260,10 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
       0
     );
 
-  const visibleSettlements = settlements.slice(0, visibleSettlementCount);
-  const hasMoreSettlements = settlements.length > visibleSettlementCount;
+  const totalSettlementRecords = settlementPagination.total || settlements.length;
+  const hasMoreSettlements = settlementPagination.hasMore;
   const canCollapseSettlements =
-    settlements.length > INITIAL_SETTLEMENT_COUNT &&
+    totalSettlementRecords > INITIAL_SETTLEMENT_COUNT &&
     visibleSettlementCount > INITIAL_SETTLEMENT_COUNT;
 
   return (
@@ -525,26 +560,55 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-lg font-semibold text-slate-900">
-            Settlement history
-          </h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h3 className="text-lg font-semibold text-slate-900">
+              Settlement history
+            </h3>
 
-          {settlements.length > 0 && (
-            <span className="text-xs font-medium text-slate-500">
-              Showing {visibleSettlements.length} of {settlements.length}
-            </span>
-          )}
+            {totalSettlementRecords > 0 && (
+              <span className="text-xs font-medium text-slate-500">
+                Showing {settlements.length} of {totalSettlementRecords}
+              </span>
+            )}
+          </div>
+
+          <select
+            value={settlementStatusFilter}
+            onChange={(e) => {
+              setSettlementStatusFilter(e.target.value);
+              setVisibleSettlementCount(INITIAL_SETTLEMENT_COUNT);
+            }}
+            aria-label="Filter settlement history by status"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-[#2b312c] outline-none focus:border-slate-500"
+          >
+            <option value="">All statuses</option>
+            <option value="pending">Pending</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
         </div>
 
-        {settlements.length === 0 ? (
+        {historyError && (
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {historyError}
+          </div>
+        )}
+
+        {historyLoading ? (
           <p className="mt-4 text-sm text-slate-500">
-            No payments have been recorded yet.
+            Loading settlement history...
+          </p>
+        ) : settlements.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-500">
+            {settlementStatusFilter
+              ? `No ${settlementStatusFilter} settlements found.`
+              : "No payments have been recorded yet."}
           </p>
         ) : (
           <>
             <div className="mt-4 divide-y divide-slate-100">
-              {visibleSettlements.map((settlement) => {
+              {settlements.map((settlement) => {
                 const senderId = getUserId(settlement.from);
                 const receiverId = getUserId(settlement.to);
 
@@ -631,11 +695,8 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
                   <button
                     type="button"
                     onClick={() =>
-                      setVisibleSettlementCount((prev) =>
-                        Math.min(
-                          prev + SETTLEMENT_LOAD_STEP,
-                          settlements.length
-                        )
+                      setVisibleSettlementCount(
+                        (prev) => prev + SETTLEMENT_LOAD_STEP
                       )
                     }
                     className="rounded-lg border border-slate-200 bg-[#fbfbf8] px-4 py-2 text-sm font-medium text-[#3f5847] transition hover:bg-[#f1f3ee] hover:text-[#2b312c]"
@@ -663,7 +724,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
 
       <div className="flex justify-end">
         <button
-          onClick={loadFinancials}
+          onClick={() => Promise.all([loadFinancials(), loadSettlementHistory()])}
           className="rounded-lg border border-slate-200 bg-[#fbfbf8] px-4 py-2 text-sm font-medium text-[#2b312c] hover:bg-[#f1f3ee]"
         >
           Refresh balances

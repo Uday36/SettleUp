@@ -64,10 +64,23 @@ const getGroupFinancials = async (group) => {
     }
   }
 
+  for (const member of members) {
+    member.netBalancePaise = member.paidPaise - member.sharePaise;
+  }
+
   let totalSettledPaise = 0;
 
-  for (const settlement of settlements) {
-    if (settlement.status !== "completed") continue;
+  // Apply completed settlements oldest-first, capped by each member's remaining
+  // expense balance so deleting historical expenses never flips balances negative/positive.
+  const completedChronological = settlements
+    .filter((settlement) => settlement.status === "completed")
+    .sort(
+      (a, b) =>
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    );
+
+  for (const settlement of completedChronological) {
+    totalSettledPaise += settlement.amountPaise;
 
     const fromId = getId(settlement.from);
     const toId = getId(settlement.to);
@@ -75,21 +88,23 @@ const getGroupFinancials = async (group) => {
     const sender = memberMap.get(fromId);
     const receiver = memberMap.get(toId);
 
-    if (sender) {
-      sender.netBalancePaise += settlement.amountPaise;
+    if (
+      sender &&
+      receiver &&
+      sender.netBalancePaise < 0 &&
+      receiver.netBalancePaise > 0
+    ) {
+      const applicablePaise = Math.min(
+        settlement.amountPaise,
+        Math.abs(sender.netBalancePaise),
+        receiver.netBalancePaise
+      );
+      sender.netBalancePaise += applicablePaise;
+      receiver.netBalancePaise -= applicablePaise;
     }
-
-    if (receiver) {
-      receiver.netBalancePaise -= settlement.amountPaise;
-    }
-
-    totalSettledPaise += settlement.amountPaise;
   }
 
   for (const member of members) {
-    member.netBalancePaise +=
-      member.paidPaise - member.sharePaise;
-
     member.balanceStatus =
       member.netBalancePaise > 0
         ? "gets_back"

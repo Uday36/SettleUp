@@ -1,9 +1,9 @@
 
 import api from "./api";
 
-export const getGroups = async () => {
-  const response = await api.get("/api/groups");
-  return response.data.groups;
+export const getGroups = async (params = {}) => {
+  const response = await api.get("/api/groups", { params });
+  return response.data;
 };
 
 export const getGroup = async (groupId) => {

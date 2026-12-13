@@ -32,9 +32,21 @@ const register = async (req, res) => {
       });
     }
 
-    if (password.length < 6) {
+    if (name.trim().length > 60) {
       return res.status(400).json({
-        message: "Password must contain at least 6 characters",
+        message: "Name cannot exceed 60 characters",
+      });
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      return res.status(400).json({
+        message: "Enter a valid email address",
+      });
+    }
+
+    if (password.length < 6 || password.length > 128) {
+      return res.status(400).json({
+        message: "Password must be between 6 and 128 characters",
       });
     }
 

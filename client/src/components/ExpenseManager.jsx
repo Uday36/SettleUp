@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Search } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import UserAvatar from "./UserAvatar";
 import {
@@ -27,6 +28,8 @@ const formatMoney = (paise) =>
 const getId = (value) =>
   typeof value === "object" ? value?._id : value;
 
+const EXPENSES_PAGE_LIMIT = 5;
+
 const ExpenseManager = ({ group, onExpensesChanged }) => {
   const { user } = useAuth();
 
@@ -36,6 +39,18 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [showAllExpenses, setShowAllExpenses] = useState(false);
+  const [searchInput, setSearchInput] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [splitFilter, setSplitFilter] = useState("");
+  const [paidByFilter, setPaidByFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: EXPENSES_PAGE_LIMIT,
+    total: 0,
+    totalPages: 1,
+    hasMore: false,
+  });
 
   const members = (group?.members || []).map((member) => member.user);
 
@@ -54,17 +69,44 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
     values: {},
   }));
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedSearch(searchInput.trim());
+      setPage(1);
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
   const loadExpenses = useCallback(async () => {
     try {
+      setLoading(true);
       setError("");
-      const data = await getExpenses(group._id);
-      setExpenses(data.expenses || []);
+      const params = {};
+      if (appliedSearch) params.search = appliedSearch;
+      if (splitFilter) params.splitType = splitFilter;
+      if (paidByFilter) params.paidBy = paidByFilter;
+      if (!showAllExpenses) {
+        params.page = page;
+        params.limit = EXPENSES_PAGE_LIMIT;
+      }
+
+      const data = await getExpenses(group._id, params);
+      const nextExpenses = data.expenses || [];
+      if (!showAllExpenses && nextExpenses.length === 0 && page > 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+        return;
+      }
+      setExpenses(nextExpenses);
+      if (data.pagination) {
+        setPagination(data.pagination);
+      }
     } catch (err) {
       setError(err.response?.data?.message || "Could not load expenses");
     } finally {
       setLoading(false);
     }
-  }, [group._id]);
+  }, [group._id, appliedSearch, splitFilter, paidByFilter, showAllExpenses, page]);
 
   useEffect(() => {
     // Fetching remote data is intentionally started after the component mounts.
@@ -423,15 +465,82 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
             Recent expenses
           </h3>
 
-          {expenses.length > 5 && (
+          {(pagination.total > EXPENSES_PAGE_LIMIT || showAllExpenses) && (
             <button
               type="button"
-              onClick={() => setShowAllExpenses((prev) => !prev)}
+              onClick={() => {
+                setShowAllExpenses((prev) => !prev);
+                setPage(1);
+              }}
               className="rounded-lg border border-slate-200 bg-[#fbfbf8] px-3 py-1.5 text-xs font-semibold text-[#3f5847] transition hover:bg-[#f1f3ee] hover:text-[#2b312c]"
             >
               {showAllExpenses
                 ? "Show Less"
-                : `View All (${expenses.length})`}
+                : `View All (${pagination.total})`}
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[200px] flex-1">
+            <Search
+              size={15}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search expenses..."
+              className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-slate-500"
+            />
+          </div>
+
+          <select
+            value={splitFilter}
+            onChange={(e) => {
+              setSplitFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filter by split type"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-[#2b312c] outline-none focus:border-slate-500"
+          >
+            <option value="">All splits</option>
+            <option value="equal">Equal</option>
+            <option value="exact">Exact</option>
+            <option value="percentage">Percentage</option>
+          </select>
+
+          <select
+            value={paidByFilter}
+            onChange={(e) => {
+              setPaidByFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filter by payer"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-[#2b312c] outline-none focus:border-slate-500"
+          >
+            <option value="">All payers</option>
+            {members.map((member) => (
+              <option key={getId(member)} value={getId(member)}>
+                {member?.name || "Member"}
+              </option>
+            ))}
+          </select>
+
+          {(searchInput || splitFilter || paidByFilter) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput("");
+                setAppliedSearch("");
+                setSplitFilter("");
+                setPaidByFilter("");
+                setPage(1);
+              }}
+              className="rounded-lg border border-slate-200 bg-[#fbfbf8] px-3 py-2 text-xs font-semibold text-[#2b312c] hover:bg-[#f1f3ee]"
+            >
+              Clear
             </button>
           )}
         </div>
@@ -440,10 +549,13 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
           <p className="text-sm text-gray-500">Loading expenses...</p>
         ) : expenses.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[#cfd4ca] bg-white p-8 text-center text-sm text-gray-500">
-            No expenses yet. Add your first group expense above.
+            {appliedSearch || splitFilter || paidByFilter
+              ? "No expenses match your search or filters."
+              : "No expenses yet. Add your first group expense above."}
           </div>
         ) : (
-          (showAllExpenses ? expenses : expenses.slice(0, 5)).map((expense) => (
+          <>
+            {expenses.map((expense) => (
             <article
               key={expense._id}
               className="rounded-xl border border-gray-200 bg-white p-4"
@@ -531,7 +643,35 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
                 </div>
               )}
             </article>
-          ))
+          ))}
+
+            {!showAllExpenses && pagination.totalPages > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <p className="text-xs font-medium text-slate-500">
+                  Page {pagination.page} of {pagination.totalPages} ({pagination.total} expenses)
+                </p>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={pagination.page <= 1}
+                    onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+                    className="rounded-lg border border-slate-200 bg-[#fbfbf8] px-3 py-1.5 text-xs font-semibold text-[#2b312c] transition hover:bg-[#f1f3ee] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!pagination.hasMore}
+                    onClick={() => setPage((prev) => prev + 1)}
+                    className="rounded-lg border border-slate-200 bg-[#fbfbf8] px-3 py-1.5 text-xs font-semibold text-[#2b312c] transition hover:bg-[#f1f3ee] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </section>

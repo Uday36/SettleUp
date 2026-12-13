@@ -1,6 +1,11 @@
 const mongoose = require("mongoose");
 const Group = require("../models/Group");
 const { getGroupFinancials } = require("../services/balanceService");
+const {
+  getGroupBalancesCacheKey,
+  getCache,
+  setCache,
+} = require("../config/redis");
 
 const isGroupMember = (group, userId) => {
   return group.members.some((member) => {
@@ -39,11 +44,24 @@ const getGroupBalances = async (req, res) => {
       });
     }
 
+    const cacheKey = getGroupBalancesCacheKey(groupId);
+    const cachedFinancials = await getCache(cacheKey);
+
+    if (cachedFinancials) {
+      return res.status(200).json({
+        success: true,
+        data: cachedFinancials,
+        cached: true,
+      });
+    }
+
     const financials = await getGroupFinancials(group);
+    await setCache(cacheKey, financials, 60);
 
     return res.status(200).json({
       success: true,
       data: financials,
+      cached: false,
     });
   } catch (error) {
     console.error("[GET GROUP BALANCES ERROR]", error);

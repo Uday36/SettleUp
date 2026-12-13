@@ -4,16 +4,15 @@ SettleUp is a MERN stack web application that helps individuals and groups manag
 
 ## Features
 
-- **Authentication:** User registration and login using JWT authentication.
-- **Group Management:** Create groups, update group details, and manage members.
-- **Expense Management:** Add, edit, and delete group expenses.
-- **Flexible Expense Splitting:** Equal, exact amount, and percentage-based splits.
-- **Automatic Balance Calculation:** Calculate individual contributions and outstanding balances.
-- **Settlement Management:** Create, confirm, and cancel settlements.
-- **Dashboard:** View expense summaries and financial information.
-- **Search & Filtering:** Search expenses and filter by group.
-- **Pagination:** Navigate expense history efficiently.
-- **Security:** Password hashing, protected routes, input validation, Helmet, and API rate limiting.
+- **Authentication & Profile:** User registration, JWT login, profile editing, password updates, and Cloudinary avatar uploads.
+- **Group Management:** Create groups, update group details, and manage members with financial-history protection.
+- **Expense Management:** Add, edit, and delete group expenses with **Recent expenses** (latest 5 + **View All**).
+- **Flexible Expense Splitting:** Equal (with deterministic paise rounding), exact amount, and percentage-based splits.
+- **Automatic Balance Calculation:** Calculate individual contributions, net balances (**You Pay** / **You Receive**), and suggested settlements, with interactive breakdown modals on all summary cards.
+- **Settlement Management:** Create, confirm, and cancel settlements, automatic pending reconciliation on expense changes, and incremental **Settlement history** pagination (latest 3 + **View More** / **View Less**).
+- **Dashboard:** View overall balances, pending payment requests, groups, and dismissible personal **Recent activity**.
+- **Search, Filtering & Pagination:** Backend query support (`search`, `splitType`, `status`, `page`, `limit`) on groups, expenses, and settlements.
+- **Security:** `bcryptjs` password hashing, JWT route protection, `ObjectId` & payload validation, Helmet headers, and authentication rate limiting.
 
 ## Technology Stack
 
@@ -33,6 +32,8 @@ SettleUp is a MERN stack web application that helps individuals and groups manag
 - Mongoose
 - JWT Authentication
 - bcryptjs
+- Cloudinary (profile avatar uploads)
+- Multer (multipart image handling)
 - Helmet
 - Express Rate Limit
 
@@ -50,7 +51,7 @@ SettleUp/
 │   │   ├── App.jsx
 │   │   └── main.jsx
 │   ├── package.json
-│   └── .env.example
+│   └── README.md
 │
 ├── server/
 │   ├── config/
@@ -59,13 +60,13 @@ SettleUp/
 │   ├── models/
 │   ├── routes/
 │   ├── services/
+│   ├── tests/
 │   ├── app.js
 │   ├── server.js
 │   ├── package.json
 │   └── .env.example
 │
-├── .gitignore
-└── README.md
+└── .gitignore
 ```
 
 ## Prerequisites
@@ -93,14 +94,19 @@ cd server
 npm install
 ```
 
-Create a `.env` file inside the `server` directory:
+Create a `.env` file inside the `server` directory (see `server/.env.example`):
 
 ```env
 PORT=5000
-MONGO_URI=your_mongodb_connection_string
+NODE_ENV=development
 CLIENT_URL=http://localhost:5173
-JWT_SECRET=your_secure_jwt_secret
+MONGODB_URI=mongodb://127.0.0.1:27017/settleup
+REDIS_URL=redis://127.0.0.1:6379
+JWT_SECRET=replace_with_a_long_random_secret
 JWT_EXPIRES_IN=7d
+CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
+CLOUDINARY_API_KEY=your_cloudinary_api_key
+CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 ```
 
 Start the backend:
@@ -182,6 +188,7 @@ The frontend will run at:
 |---|---|
 | `npm run dev` | Start backend with Nodemon |
 | `npm start` | Start backend normally |
+| `npm test` | Run backend unit and API workflow tests (`node --test tests/*.test.js`) |
 
 ## Future Improvements
 

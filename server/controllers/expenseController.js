@@ -1,8 +1,10 @@
 
+const mongoose = require("mongoose");
 const Expense = require("../models/Expense");
 const Group = require("../models/Group");
 const { calculateSplits } = require("../services/expenseService");
 const { reconcilePendingSettlements } = require("../services/balanceService");
+const { invalidateGroupCache } = require("../config/redis");
 
 const isMember = (group, userId) =>
   group.members.some((member) =>
@@ -12,6 +14,12 @@ const isMember = (group, userId) =>
   );
 
 const getGroup = async (groupId, userId) => {
+  if (!mongoose.Types.ObjectId.isValid(groupId)) {
+    const error = new Error("Invalid group ID");
+    error.statusCode = 400;
+    throw error;
+  }
+
   const group = await Group.findById(groupId);
 
   if (!group) {
@@ -35,17 +43,82 @@ const populateExpense = (query) =>
     .populate("participants.user", "name email avatarUrl")
     .populate("createdBy", "name email avatarUrl");
 
+const escapeRegex = (value) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const getExpenses = async (req, res) => {
   try {
     await getGroup(req.params.groupId, req.user._id);
 
+    const query = { group: req.params.groupId };
+    const search =
+      typeof req.query.search === "string" ? req.query.search.trim() : "";
+
+    if (search) {
+      const pattern = new RegExp(escapeRegex(search), "i");
+      query.$or = [{ title: pattern }, { description: pattern }];
+    }
+
+    const splitType =
+      typeof req.query.splitType === "string" ? req.query.splitType.trim() : "";
+    if (["equal", "exact", "percentage"].includes(splitType)) {
+      query.splitType = splitType;
+    }
+
+    if (
+      typeof req.query.paidBy === "string" &&
+      mongoose.Types.ObjectId.isValid(req.query.paidBy)
+    ) {
+      query.paidBy = req.query.paidBy;
+    }
+
+    const hasPagination =
+      req.query.page !== undefined || req.query.limit !== undefined;
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(
+      100,
+      Math.max(1, Number.parseInt(req.query.limit, 10) || 10)
+    );
+
+    if (hasPagination) {
+      const [expenses, total] = await Promise.all([
+        populateExpense(
+          Expense.find(query)
+            .sort({ createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+        ),
+        Expense.countDocuments(query),
+      ]);
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+
+      return res.status(200).json({
+        success: true,
+        expenses,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages,
+          hasMore: page < totalPages,
+        },
+      });
+    }
+
     const expenses = await populateExpense(
-      Expense.find({ group: req.params.groupId }).sort({ createdAt: -1 })
+      Expense.find(query).sort({ createdAt: -1 })
     );
 
     return res.status(200).json({
       success: true,
       expenses,
+      pagination: {
+        page: 1,
+        limit: expenses.length,
+        total: expenses.length,
+        totalPages: 1,
+        hasMore: false,
+      },
     });
   } catch (error) {
     return res.status(error.statusCode || 500).json({
@@ -59,11 +132,17 @@ const createExpense = async (req, res) => {
     const group = await getGroup(req.params.groupId, req.user._id);
 
     const { title, description, amountPaise, paidBy, splitType, participants } =
-      req.body;
+      req.body || {};
 
-    if (!title || !paidBy || !splitType) {
+    if (typeof title !== "string" || !title.trim() || !paidBy || !splitType) {
       return res.status(400).json({
         message: "Title, payer and split type are required",
+      });
+    }
+
+    if (description !== undefined && typeof description !== "string") {
+      return res.status(400).json({
+        message: "Invalid expense description",
       });
     }
 
@@ -104,6 +183,9 @@ const createExpense = async (req, res) => {
       createdBy: req.user._id,
     });
 
+    await reconcilePendingSettlements(group);
+    await invalidateGroupCache(group._id);
+
     const populatedExpense = await populateExpense(
       Expense.findById(expense._id)
     );
@@ -122,6 +204,10 @@ const createExpense = async (req, res) => {
 
 const updateExpense = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid expense ID" });
+    }
+
     const expense = await Expense.findById(req.params.id);
 
     if (!expense) {
@@ -143,11 +229,17 @@ const updateExpense = async (req, res) => {
     }
 
     const { title, description, amountPaise, paidBy, splitType, participants } =
-      req.body;
+      req.body || {};
 
-    if (!title || !paidBy || !splitType) {
+    if (typeof title !== "string" || !title.trim() || !paidBy || !splitType) {
       return res.status(400).json({
         message: "Title, payer and split type are required",
+      });
+    }
+
+    if (description !== undefined && typeof description !== "string") {
+      return res.status(400).json({
+        message: "Invalid expense description",
       });
     }
 
@@ -186,6 +278,7 @@ const updateExpense = async (req, res) => {
 
     await expense.save();
     await reconcilePendingSettlements(group);
+    await invalidateGroupCache(group._id);
 
     const updatedExpense = await populateExpense(
       Expense.findById(expense._id)
@@ -205,6 +298,10 @@ const updateExpense = async (req, res) => {
 
 const deleteExpense = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid expense ID" });
+    }
+
     const expense = await Expense.findById(req.params.id);
 
     if (!expense) {
@@ -227,6 +324,7 @@ const deleteExpense = async (req, res) => {
 
     await expense.deleteOne();
     await reconcilePendingSettlements(group);
+    await invalidateGroupCache(group._id);
 
     return res.status(200).json({
       success: true,

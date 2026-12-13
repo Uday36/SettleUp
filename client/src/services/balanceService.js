@@ -5,8 +5,10 @@ export const getGroupBalances = async (groupId) => {
   return response.data;
 };
 
-export const getGroupSettlements = async (groupId) => {
-  const response = await api.get(`/api/groups/${groupId}/settlements`);
+export const getGroupSettlements = async (groupId, params = {}) => {
+  const response = await api.get(`/api/groups/${groupId}/settlements`, {
+    params,
+  });
   return response.data;
 };
 

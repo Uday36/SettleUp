@@ -1,8 +1,8 @@
 
 import api from "./api";
 
-export const getExpenses = async (groupId) => {
-  const response = await api.get(`/api/groups/${groupId}/expenses`);
+export const getExpenses = async (groupId, params = {}) => {
+  const response = await api.get(`/api/groups/${groupId}/expenses`, { params });
   return response.data;
 };
 
