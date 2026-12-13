@@ -247,8 +247,19 @@
   padding: 42px clamp(24px, 4.2vw, 66px) 64px;
 }
 
-.mobile-topbar {
+.mobile-topbar,
+.mobile-sidebar-backdrop,
+.mobile-sidebar-close,
+.mobile-menu-button,
+.mobile-drawer-logout {
   display: none;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 /* Existing screens */
@@ -742,8 +753,105 @@
 }
 
 @media (max-width: 680px) {
+  .mobile-sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: block;
+    background: rgba(24, 29, 25, 0.45);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.25s ease,
+      visibility 0.25s ease;
+  }
+
+  .mobile-sidebar-backdrop.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
   .app-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 50;
+    display: flex;
+    width: min(290px, 84vw);
+    padding: 24px 18px 20px;
+    overflow-y: auto;
+    transform: translateX(-100%);
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0.28s ease;
+  }
+
+  .app-sidebar.mobile-open {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    box-shadow: 0 24px 56px rgba(28, 34, 29, 0.22);
+  }
+
+  .mobile-sidebar-close,
+  .mobile-menu-button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid #d5d8cf;
+    border-radius: 10px;
+    color: #343a35;
+    background: rgba(255, 255, 255, 0.72);
+    cursor: pointer;
+    transition:
+      background 0.2s ease,
+      color 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  .mobile-sidebar-close:hover,
+  .mobile-menu-button:hover {
+    color: #2f4236;
+    background: #ffffff;
+    border-color: #bfc5b9;
+  }
+
+  .sidebar-caption {
+    margin-top: 32px;
+  }
+
+  .sidebar-user .logout-button {
     display: none;
+  }
+
+  .mobile-drawer-logout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 12px;
+    padding: 10px 14px;
+    border: 1px solid #f0c9c8;
+    border-radius: 10px;
+    color: #9c4a47;
+    background: #fff8f8;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  .mobile-drawer-logout:hover {
+    background: #fef2f2;
+    border-color: #e4a5a3;
   }
 
   .app-main {

@@ -1,15 +1,17 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Camera,
   History,
   LayoutDashboard,
   LogOut,
+  Menu,
   Sparkles,
   User as UserIcon,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { uploadAvatar } from "../services/userService";
 import UserAvatar from "./UserAvatar";
@@ -19,9 +21,38 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 function AppLayout() {
   const { user, updateUser, logout } = useAuth();
+  const location = useLocation();
   const fileInputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [avatarError, setAvatarError] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const closeMobileMenu = () => setMobileMenuOpen(false);
+
+  useEffect(() => {
+    // Close the mobile navigation drawer when switching routes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   const handleAvatarClick = (event) => {
     event.preventDefault();
@@ -61,15 +92,36 @@ function AppLayout() {
 
   return (
     <div className="app-shell">
-      <aside className="app-sidebar">
-        <NavLink to="/dashboard" className="app-brand">
-          <span className="app-brand-mark">
-            <Wallet size={19} />
-          </span>
-          <span>
-            settle<span>up</span>
-          </span>
-        </NavLink>
+      <div
+        className={`mobile-sidebar-backdrop${mobileMenuOpen ? " is-open" : ""}`}
+        onClick={closeMobileMenu}
+        aria-hidden="true"
+      />
+
+      <aside className={`app-sidebar${mobileMenuOpen ? " mobile-open" : ""}`}>
+        <div className="sidebar-header">
+          <NavLink
+            to="/dashboard"
+            className="app-brand"
+            onClick={closeMobileMenu}
+          >
+            <span className="app-brand-mark">
+              <Wallet size={19} />
+            </span>
+            <span>
+              settle<span>up</span>
+            </span>
+          </NavLink>
+
+          <button
+            type="button"
+            onClick={closeMobileMenu}
+            aria-label="Close navigation menu"
+            className="mobile-sidebar-close"
+          >
+            <X size={18} />
+          </button>
+        </div>
 
         <p className="sidebar-caption">WORKSPACE</p>
 
@@ -77,6 +129,7 @@ function AppLayout() {
           <NavLink
             to="/dashboard"
             end
+            onClick={closeMobileMenu}
             className={({ isActive }) =>
               `app-nav-link${isActive ? " active" : ""}`
             }
@@ -87,6 +140,7 @@ function AppLayout() {
 
           <NavLink
             to="/groups"
+            onClick={closeMobileMenu}
             className={({ isActive }) =>
               `app-nav-link${isActive ? " active" : ""}`
             }
@@ -97,6 +151,7 @@ function AppLayout() {
 
           <NavLink
             to="/activity"
+            onClick={closeMobileMenu}
             className={({ isActive }) =>
               `app-nav-link${isActive ? " active" : ""}`
             }
@@ -107,6 +162,7 @@ function AppLayout() {
 
           <NavLink
             to="/profile"
+            onClick={closeMobileMenu}
             className={({ isActive }) =>
               `app-nav-link${isActive ? " active" : ""}`
             }
@@ -162,6 +218,7 @@ function AppLayout() {
 
             <NavLink
               to="/profile"
+              onClick={closeMobileMenu}
               className="user-meta rounded-md px-1 py-0.5 transition-colors hover:bg-white/50"
               title="Open profile settings"
             >
@@ -177,13 +234,28 @@ function AppLayout() {
             <button
               type="button"
               className="logout-button"
-              onClick={logout}
+              onClick={() => {
+                closeMobileMenu();
+                logout();
+              }}
               aria-label="Sign out"
               title="Sign out"
             >
               <LogOut size={16} />
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              closeMobileMenu();
+              logout();
+            }}
+            className="mobile-drawer-logout"
+          >
+            <LogOut size={16} />
+            <span>Logout</span>
+          </button>
         </div>
       </aside>
 
@@ -198,26 +270,15 @@ function AppLayout() {
             </span>
           </NavLink>
 
-          <div className="flex items-center gap-2">
-            <NavLink
-              to="/profile"
-              aria-label="Open profile"
-              title="Profile"
-              className="rounded-full"
-            >
-              <UserAvatar user={user} size="sm" />
-            </NavLink>
-
-            <button
-              type="button"
-              className="mobile-logout"
-              onClick={logout}
-              aria-label="Sign out"
-              title="Sign out"
-            >
-              <LogOut size={18} />
-            </button>
-          </div>
+          <button
+            type="button"
+            className="mobile-menu-button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={mobileMenuOpen}
+          >
+            <Menu size={20} />
+          </button>
         </header>
 
         <Outlet />
