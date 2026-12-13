@@ -1,0 +1,190 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Plus, Users, ArrowRight } from "lucide-react";
+
+import { getGroups, createGroup } from "../services/groupService";
+
+function Groups() {
+  const [groups, setGroups] = useState([]);
+  const [form, setForm] = useState({
+    name: "",
+    description: "",
+  });
+
+  const [showForm, setShowForm] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const loadGroups = useCallback(async () => {
+    try {
+      const data = await getGroups();
+      setGroups(data);
+    } catch (error) {
+      setError(error.response?.data?.message || "Unable to load groups");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // Fetch the user's groups on page entry.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadGroups();
+  }, [loadGroups]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSaving(true);
+
+    try {
+      await createGroup(form);
+      setForm({ name: "", description: "" });
+      setShowForm(false);
+      await loadGroups();
+    } catch (error) {
+      setError(error.response?.data?.message || "Unable to create group");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+          <Link to="/dashboard" className="text-2xl font-bold">
+            SettleUp
+          </Link>
+
+          <Link
+            to="/dashboard"
+            className="text-sm text-slate-500 hover:text-slate-900"
+          >
+            Dashboard
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-6 py-10">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold">Your Groups</h1>
+            <p className="mt-2 text-slate-500">
+              Manage your shared expense groups.
+            </p>
+          </div>
+
+          <button
+            onClick={() => setShowForm(!showForm)}
+            className="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-700"
+          >
+            <Plus size={18} />
+            Create group
+          </button>
+        </div>
+
+        {error && (
+          <p className="mt-6 rounded-lg bg-red-50 p-4 text-sm text-red-600">
+            {error}
+          </p>
+        )}
+
+        {showForm && (
+          <form
+            onSubmit={handleSubmit}
+            className="mt-8 max-w-xl space-y-4 rounded-xl border border-slate-200 bg-white p-6"
+          >
+            <h2 className="text-lg font-semibold">New group</h2>
+
+            <input
+              value={form.name}
+              onChange={(e) =>
+                setForm({ ...form, name: e.target.value })
+              }
+              placeholder="Group name"
+              maxLength={60}
+              required
+              className="w-full rounded-lg border border-slate-200 px-4 py-3 outline-none focus:border-slate-500"
+            />
+
+            <textarea
+              value={form.description}
+              onChange={(e) =>
+                setForm({ ...form, description: e.target.value })
+              }
+              placeholder="Description (optional)"
+              maxLength={250}
+              rows={3}
+              className="w-full resize-none rounded-lg border border-slate-200 px-4 py-3 outline-none focus:border-slate-500"
+            />
+
+            <div className="flex gap-3">
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-slate-900 px-5 py-2.5 text-white disabled:opacity-50"
+              >
+                {saving ? "Creating..." : "Create group"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="rounded-lg border border-slate-200 bg-[#fbfbf8] px-5 py-2.5 text-sm font-medium text-[#2b312c] hover:bg-[#f1f3ee]"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        {loading ? (
+          <p className="mt-10 text-slate-500">Loading groups...</p>
+        ) : groups.length === 0 ? (
+          <div className="mt-10 rounded-xl border border-dashed border-[#cfd4ca] bg-white p-12 text-center">
+            <Users size={36} className="mx-auto text-[#5e655d]" />
+            <h2 className="mt-4 text-lg font-semibold">
+              No groups yet
+            </h2>
+            <p className="mt-2 text-sm text-slate-500">
+              Create your first group to start sharing expenses.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {groups.map((group) => (
+              <Link
+                key={group._id}
+                to={`/groups/${group._id}`}
+                className="rounded-xl border border-slate-200 bg-white p-6 transition hover:border-[#b7bfb2] hover:shadow-sm"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="rounded-lg bg-[#edf2eb] p-3 text-[#455e4c]">
+                    <Users size={21} />
+                  </div>
+                  <ArrowRight size={18} className="text-[#5e655d]" />
+                </div>
+
+                <h3 className="mt-5 text-lg font-semibold text-slate-900">
+                  {group.name}
+                </h3>
+
+                <p className="mt-2 line-clamp-2 text-sm text-slate-500">
+                  {group.description || "No description added"}
+                </p>
+
+                <p className="mt-5 text-sm font-medium text-[#455e4c]">
+                  {group.members.length} members
+                </p>
+              </Link>
+            ))}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default Groups;
