@@ -52,10 +52,24 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
     hasMore: false,
   });
 
-  const members = (group?.members || []).map((member) => member.user);
+  const allMembers = (group?.members || []).map((member) => member.user);
+  const removedSet = new Set(
+    (group?.removedBy || []).map((id) => String(getId(id)))
+  );
+  const members = allMembers.filter(
+    (member) => member && !removedSet.has(String(getId(member)))
+  );
 
   const currentUserId = user?.id || user?._id;
   const groupCreatorId = getId(group?.createdBy);
+  const isGroupAdmin =
+    groupCreatorId === currentUserId ||
+    Boolean(
+      group?.members?.some(
+        (member) =>
+          getId(member.user) === currentUserId && member.role === "admin"
+      )
+    );
 
   const [form, setForm] = useState(() => ({
     title: "",
@@ -294,47 +308,46 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
   };
 
   const canManage = (expense) =>
-    getId(expense.createdBy) === currentUserId ||
-    groupCreatorId === currentUserId;
+    getId(expense.createdBy) === currentUserId || isGroupAdmin;
 
   return (
-    <section className="mt-8 space-y-6">
+    <section className="mt-6 space-y-5 sm:mt-8 sm:space-y-6">
       <div>
-        <h2 className="text-2xl font-semibold text-gray-900">Expenses</h2>
-        <p className="mt-1 text-sm text-gray-500">
+        <h2 className="text-xl font-semibold text-gray-900 sm:text-2xl">Expenses</h2>
+        <p className="mt-1 text-xs text-gray-500 sm:text-sm">
           Track group spending and split expenses between members.
         </p>
       </div>
 
       {error && (
-        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+        <div className="rounded-xl bg-red-50 p-3 text-xs text-red-700 sm:rounded-lg sm:text-sm">
           {error}
         </div>
       )}
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-xl border border-gray-200 bg-white p-5"
+        className="space-y-3.5 rounded-2xl border border-gray-200 bg-white p-4 sm:space-y-4 sm:rounded-xl sm:p-5"
       >
-        <h3 className="text-lg font-semibold">
+        <h3 className="text-base font-semibold sm:text-lg">
           {editingId ? "Edit expense" : "Add an expense"}
         </h3>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
           <div>
-            <label className="mb-1 block text-sm font-medium text-[#343a35]">Expense title</label>
+            <label className="mb-1 block text-xs font-medium text-[#343a35] sm:text-sm">Expense title</label>
             <input
               value={form.title}
               onChange={(e) => updateField("title", e.target.value)}
               placeholder="e.g. Dinner"
               maxLength={100}
               required
-              className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm sm:rounded-lg sm:text-base"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-[#343a35]">Amount (₹)</label>
+            <label className="mb-1 block text-xs font-medium text-[#343a35] sm:text-sm">Amount (₹)</label>
             <input
               type="number"
               min="0.01"
@@ -343,30 +356,30 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
               onChange={(e) => updateField("amount", e.target.value)}
               placeholder="1000.00"
               required
-              className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm sm:rounded-lg sm:text-base"
             />
           </div>
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-[#343a35]">Description</label>
+          <label className="mb-1 block text-xs font-medium text-[#343a35] sm:text-sm">Description</label>
           <input
             value={form.description}
             onChange={(e) => updateField("description", e.target.value)}
             placeholder="Optional description"
             maxLength={250}
-            className="w-full rounded-lg border border-gray-300 px-3 py-2"
+            className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm sm:rounded-lg sm:text-base"
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
           <div>
-            <label className="mb-1 block text-sm font-medium text-[#343a35]">Paid by</label>
+            <label className="mb-1 block text-xs font-medium text-[#343a35] sm:text-sm">Paid by</label>
             <select
               value={form.paidBy}
               onChange={(e) => updateField("paidBy", e.target.value)}
               required
-              className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm sm:rounded-lg sm:text-base"
             >
               <option value="">Select payer</option>
               {members.map((member) => (
@@ -379,11 +392,11 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-[#343a35]">Split method</label>
+            <label className="mb-1 block text-xs font-medium text-[#343a35] sm:text-sm">Split method</label>
             <select
               value={form.splitType}
               onChange={(e) => updateField("splitType", e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm sm:rounded-lg sm:text-base"
             >
               <option value="equal">Equal split</option>
               <option value="exact">Exact amounts</option>
@@ -393,9 +406,9 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
         </div>
 
         <div>
-          <label className="mb-2 block text-sm font-medium text-[#343a35]">Participants</label>
+          <label className="mb-1.5 block text-xs font-medium text-[#343a35] sm:mb-2 sm:text-sm">Participants</label>
 
-          <div className="space-y-3 rounded-lg bg-gray-50 p-3">
+          <div className="space-y-2.5 rounded-xl bg-gray-50 p-3 sm:space-y-3 sm:rounded-lg">
             {members.map((member) => {
               const memberId = getId(member);
               const selected = form.participants.includes(memberId);
@@ -403,7 +416,7 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
               return (
                 <div
                   key={memberId}
-                  className="flex flex-wrap items-center justify-between gap-3"
+                  className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3"
                 >
                   <label className="flex items-center gap-2 text-sm font-medium text-[#2b312c]">
                     <input
@@ -422,7 +435,7 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
                   </label>
 
                   {selected && form.splitType !== "equal" && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 sm:gap-2">
                       <input
                         type="number"
                         min="0"
@@ -434,7 +447,7 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
                         placeholder={
                           form.splitType === "exact" ? "Amount ₹" : "Percent %"
                         }
-                        className="w-28 rounded-lg border border-gray-300 px-2 py-1.5 text-sm"
+                        className="w-24 rounded-lg border border-gray-300 px-2 py-1.5 text-sm sm:w-28"
                       />
                       <span className="text-xs font-semibold text-[#4e564f]">
                         {form.splitType === "exact" ? "₹" : "%"}
@@ -447,11 +460,11 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+            className="w-full rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50 sm:w-auto sm:rounded-lg"
           >
             {saving ? "Saving..." : editingId ? "Update expense" : "Add expense"}
           </button>
@@ -460,7 +473,7 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
             <button
               type="button"
               onClick={resetForm}
-              className="rounded-lg border border-slate-200 bg-[#fbfbf8] px-5 py-2.5 text-sm font-medium text-[#2b312c] hover:bg-[#f1f3ee]"
+              className="w-full rounded-xl border border-slate-200 bg-[#fbfbf8] px-5 py-2.5 text-sm font-medium text-[#2b312c] hover:bg-[#f1f3ee] sm:w-auto sm:rounded-lg"
             >
               Cancel
             </button>
@@ -470,7 +483,7 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-lg font-semibold text-gray-900">
+          <h3 className="text-base font-semibold text-gray-900 sm:text-lg">
             Recent expenses
           </h3>
 
@@ -490,8 +503,8 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <div className="relative col-span-2 sm:min-w-[200px] sm:flex-1">
             <Search
               size={15}
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -501,7 +514,7 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search expenses..."
-              className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-slate-500"
+              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-slate-500 sm:rounded-lg"
             />
           </div>
 
@@ -512,7 +525,7 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
               setPage(1);
             }}
             aria-label="Filter by split type"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-[#2b312c] outline-none focus:border-slate-500"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#2b312c] outline-none focus:border-slate-500 sm:w-auto sm:rounded-lg"
           >
             <option value="">All splits</option>
             <option value="equal">Equal</option>
@@ -527,10 +540,10 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
               setPage(1);
             }}
             aria-label="Filter by payer"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-[#2b312c] outline-none focus:border-slate-500"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#2b312c] outline-none focus:border-slate-500 sm:w-auto sm:rounded-lg"
           >
             <option value="">All payers</option>
-            {members.map((member) => (
+            {allMembers.map((member) => (
               <option key={getId(member)} value={getId(member)}>
                 {member?.name || "Member"}
               </option>
@@ -547,7 +560,7 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
                 setPaidByFilter("");
                 setPage(1);
               }}
-              className="rounded-lg border border-slate-200 bg-[#fbfbf8] px-3 py-2 text-xs font-semibold text-[#2b312c] hover:bg-[#f1f3ee]"
+              className="col-span-2 rounded-xl border border-slate-200 bg-[#fbfbf8] px-3 py-2 text-xs font-semibold text-[#2b312c] hover:bg-[#f1f3ee] sm:col-span-1 sm:rounded-lg"
             >
               Clear
             </button>
@@ -567,21 +580,21 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
             {expenses.map((expense) => (
             <article
               key={expense._id}
-              className="rounded-xl border border-gray-200 bg-white p-4"
+              className="rounded-2xl border border-gray-200 bg-white p-4 sm:rounded-xl"
             >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h4 className="font-semibold text-gray-900">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h4 className="truncate font-semibold text-gray-900">
                     {expense.title}
                   </h4>
                   {expense.description && (
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-xs text-gray-500 sm:text-sm">
                       {expense.description}
                     </p>
                   )}
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#4e564f]">
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-[#4e564f] sm:gap-2">
                     <UserAvatar user={expense.paidBy} size="xs" />
-                    <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="flex flex-wrap items-center gap-1 sm:gap-1.5">
                       <span className="font-semibold text-[#343a35]">Paid by</span>
                       <span>{expense.paidBy?.name || "Unknown"}</span>
                       {getId(expense.paidBy) === currentUserId && (
@@ -595,37 +608,37 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <p className="text-lg font-semibold text-gray-900">
+                <div className="shrink-0 text-right">
+                  <p className="text-base font-bold tabular-nums text-gray-900 sm:text-lg sm:font-semibold">
                     {formatMoney(expense.amountPaise)}
                   </p>
-                  <span className="inline-flex items-center rounded-md bg-[#f1f3ee] px-2 py-0.5 text-xs font-medium capitalize text-[#455046]">
+                  <span className="mt-0.5 inline-flex items-center rounded-md bg-[#f1f3ee] px-2 py-0.5 text-[11px] font-medium capitalize text-[#455046] sm:mt-0 sm:text-xs">
                     {expense.splitType} split
                   </span>
                 </div>
               </div>
 
-              <div className="mt-4 border-t border-[#eceee7] pt-3">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5a6159]">
+              <div className="mt-3 border-t border-[#eceee7] pt-3 sm:mt-4">
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#5a6159] sm:text-xs">
                   Individual shares
                 </p>
 
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-1.5 sm:grid-cols-2 sm:gap-2">
                   {expense.participants.map((participant) => (
                     <div
                       key={getId(participant.user)}
-                      className="flex items-center justify-between gap-2 text-sm"
+                      className="flex items-center justify-between gap-2 text-xs sm:text-sm"
                     >
-                      <span className="flex items-center gap-2 text-[#4a524b]">
+                      <span className="flex min-w-0 items-center gap-2 text-[#4a524b]">
                         <UserAvatar user={participant.user} size="xs" />
-                        <span>{participant.user?.name || "Member"}</span>
+                        <span className="truncate">{participant.user?.name || "Member"}</span>
                         {getId(participant.user) === currentUserId && (
-                          <span className="inline-flex items-center rounded-full bg-[#e9efea] px-2 py-0.5 text-[10px] font-semibold text-[#3a5241]">
+                          <span className="inline-flex shrink-0 items-center rounded-full bg-[#e9efea] px-2 py-0.5 text-[10px] font-semibold text-[#3a5241]">
                             You
                           </span>
                         )}
                       </span>
-                      <span className="font-semibold text-gray-900">
+                      <span className="shrink-0 font-semibold tabular-nums text-gray-900">
                         {formatMoney(participant.amountPaise)}
                       </span>
                     </div>
@@ -634,18 +647,18 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
               </div>
 
               {canManage(expense) && (
-                <div className="mt-4 flex gap-4 border-t border-[#eceee7] pt-3">
+                <div className="mt-3 flex gap-2.5 border-t border-[#eceee7] pt-3 sm:mt-4 sm:gap-4">
                   <button
                     type="button"
                     onClick={() => handleEdit(expense)}
-                    className="text-sm font-semibold text-[#3f5847] hover:text-[#2b312c] hover:underline"
+                    className="rounded-lg border border-slate-200 bg-[#fbfbf8] px-3 py-1.5 text-xs font-semibold text-[#3f5847] hover:bg-[#f1f3ee] sm:border-0 sm:bg-transparent sm:p-0 sm:text-sm sm:hover:bg-transparent sm:hover:text-[#2b312c] sm:hover:underline"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(expense._id)}
-                    className="text-sm font-semibold text-[#b91c1c] hover:text-[#991b1b] hover:underline"
+                    className="rounded-lg border border-[#fecaca] bg-[#fffafa] px-3 py-1.5 text-xs font-semibold text-[#b91c1c] hover:bg-[#fef2f2] sm:border-0 sm:bg-transparent sm:p-0 sm:text-sm sm:hover:bg-transparent sm:hover:text-[#991b1b] sm:hover:underline"
                   >
                     Delete
                   </button>

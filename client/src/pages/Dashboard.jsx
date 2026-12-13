@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  ArrowRight,
   CheckCircle2,
   Clock,
+  Plus,
   Receipt,
   Scale,
   Users,
@@ -51,6 +53,13 @@ function Dashboard() {
   const summary = data?.summary;
   const recentActivity = data?.recentActivity || [];
   const currentUserId = String(user?.id || user?._id || "");
+  const firstName = user?.name?.trim().split(/\s+/)[0] || "there";
+  const totalCashflow =
+    (summary?.paidByMePaise || 0) + (summary?.mySharePaise || 0);
+  const paidRatio =
+    totalCashflow > 0
+      ? Math.round(((summary?.paidByMePaise || 0) / totalCashflow) * 100)
+      : 50;
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -79,27 +88,29 @@ function Dashboard() {
       </header>
 
       <main className="mx-auto max-w-6xl px-5 py-10">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <p className="text-sm text-slate-500">Your overview</p>
-            <h1 className="mt-1 text-3xl font-bold text-slate-900">
-              Welcome, {user?.name}
-            </h1>
-            <p className="mt-2 text-sm text-slate-500">
-            
+        <div className="flex items-center justify-between gap-3 sm:items-end">
+          <div className="min-w-0">
+            <p className="text-xs font-medium uppercase tracking-wider text-[#626b63] sm:text-sm sm:normal-case sm:tracking-normal sm:text-slate-500">
+              Your overview
             </p>
+            <h1 className="mt-0.5 truncate text-2xl font-bold text-slate-900 sm:mt-1 sm:text-3xl">
+              <span className="sm:hidden">Hi, {firstName}</span>
+              <span className="hidden sm:inline">Welcome, {user?.name}</span>
+            </h1>
           </div>
 
           <Link
             to="/groups"
-            className="inline-flex w-fit items-center rounded-lg bg-slate-900 px-5 py-3 text-sm font-medium text-white hover:bg-slate-700"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#343a35] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#465c4e] active:scale-[0.98] sm:rounded-lg sm:bg-slate-900 sm:px-5 sm:py-3 sm:text-sm sm:font-medium sm:hover:bg-slate-700"
           >
-            Manage groups
+            <Plus size={15} className="sm:hidden" />
+            <span className="sm:hidden">Groups</span>
+            <span className="hidden sm:inline">Manage groups</span>
           </Link>
         </div>
 
         {error && (
-          <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 sm:mt-6">
             <span>{error}</span>
             <button
               onClick={loadDashboard}
@@ -111,12 +122,109 @@ function Dashboard() {
         )}
 
         {loading && !data ? (
-          <div className="mt-8 rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
+          <div className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-6 text-sm text-slate-500 sm:mt-8 sm:rounded-xl sm:p-8">
             Loading your dashboard...
           </div>
         ) : data ? (
           <>
-            <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {/* Mobile Fintech Summary Layout (< 640px) */}
+            <div className="mt-5 space-y-3.5 sm:hidden">
+              <div className="rounded-2xl bg-[#2f3a32] p-5 text-[#fbfbf8] shadow-[0_10px_24px_rgba(36,46,39,0.16)]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#b9c6bb]">
+                    My overall balance
+                  </span>
+                  {summary.pendingPayments > 0 ? (
+                    <Link
+                      to="/groups"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#fef3c7]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#fde68a]"
+                    >
+                      <Clock size={11} />
+                      <span>{summary.pendingPayments} pending</span>
+                    </Link>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#415045] px-2.5 py-0.5 text-[11px] font-medium text-[#e4ede6]">
+                      <CheckCircle2 size={11} />
+                      <span>Synced</span>
+                    </span>
+                  )}
+                </div>
+
+                <p
+                  className={`mt-2 text-[26px] font-bold leading-tight tracking-tight tabular-nums ${
+                    summary.netBalancePaise > 0
+                      ? "text-[#a7f3d0]"
+                      : summary.netBalancePaise < 0
+                        ? "text-[#fecaca]"
+                        : "text-white"
+                  }`}
+                >
+                  {summary.netBalancePaise > 0
+                    ? `You Receive ${formatMoney(summary.netBalancePaise)}`
+                    : summary.netBalancePaise < 0
+                      ? `You Pay ${formatMoney(Math.abs(summary.netBalancePaise))}`
+                      : "You are settled"}
+                </p>
+
+                <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#415045]">
+                  <div
+                    className="h-full rounded-full bg-[#86efac] transition-all duration-500"
+                    style={{ width: `${paidRatio}%` }}
+                  />
+                </div>
+
+                <div className="mt-3.5 grid grid-cols-2 gap-3 border-t border-white/10 pt-3.5">
+                  <div>
+                    <p className="text-[11px] text-[#b9c6bb]">Paid by me</p>
+                    <p className="mt-0.5 text-sm font-bold tabular-nums text-white">
+                      {formatMoney(summary.paidByMePaise)}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] text-[#b9c6bb]">My expense share</p>
+                    <p className="mt-0.5 text-sm font-bold tabular-nums text-white">
+                      {formatMoney(summary.mySharePaise)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Link
+                  to="/groups"
+                  className="rounded-2xl border border-slate-200/75 bg-white p-3.5 shadow-[0_1px_3px_rgba(30,36,31,0.04)] active:scale-[0.98] transition"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[#555e56]">
+                      My groups
+                    </span>
+                    <span className="grid size-7 place-items-center rounded-lg bg-[#e9efea] text-[#455e4c]">
+                      <Users size={14} />
+                    </span>
+                  </div>
+                  <p className="mt-2 text-lg font-bold tabular-nums text-slate-900">
+                    {summary.groupCount}
+                  </p>
+                </Link>
+
+                <div className="rounded-2xl border border-slate-200/75 bg-white p-3.5 shadow-[0_1px_3px_rgba(30,36,31,0.04)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[#555e56]">
+                      Group spend
+                    </span>
+                    <span className="grid size-7 place-items-center rounded-lg bg-[#f0f1ec] text-[#2b312c]">
+                      <Receipt size={14} />
+                    </span>
+                  </div>
+                  <p className="mt-2 truncate text-lg font-bold tabular-nums text-slate-900">
+                    {formatMoney(summary.totalGroupSpendingPaise)}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Desktop Stat Cards (>= 640px, preserved unchanged) */}
+            <section className="mt-8 hidden gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-4">
               <StatCard
                 label="My groups"
                 value={summary.groupCount}
@@ -144,7 +252,7 @@ function Dashboard() {
               />
             </section>
 
-            <section className="mt-4 grid gap-4 sm:grid-cols-2">
+            <section className="mt-4 hidden gap-4 sm:grid sm:grid-cols-2">
               <div className="rounded-xl border border-slate-200 bg-white p-5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-medium text-[#4e564f]">
@@ -220,34 +328,33 @@ function Dashboard() {
             </section>
 
             {/* Recent Activity */}
-            <section className="mt-10">
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-                <div>
-                  <h2 className="text-xl font-semibold text-slate-900">
-                    Recent activity
-                  </h2>
-                </div>
+            <section className="mt-7 sm:mt-10">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold text-slate-900 sm:text-xl">
+                  Recent activity
+                </h2>
 
                 <div className="flex items-center gap-4">
                   <Link
                     to="/activity"
-                    className="text-sm font-semibold text-[#455e4c] hover:text-[#2b312c]"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#edf2eb] px-3 py-1 text-xs font-semibold text-[#3a5241] transition hover:bg-[#e1ebe0] sm:bg-transparent sm:p-0 sm:text-sm sm:text-[#455e4c] sm:hover:bg-transparent sm:hover:text-[#2b312c]"
                   >
-                    View all activity →
+                    <span>View all</span>
+                    <ArrowRight size={13} />
                   </Link>
 
                   <Link
                     to="/groups"
-                    className="text-sm font-semibold text-[#455e4c] hover:text-[#2b312c]"
+                    className="hidden text-sm font-semibold text-[#455e4c] hover:text-[#2b312c] sm:inline"
                   >
                     Open groups →
                   </Link>
                 </div>
               </div>
 
-              <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(30,36,31,0.04)] sm:mt-4 sm:rounded-xl sm:shadow-none">
                 {recentActivity.length === 0 ? (
-                  <div className="p-8 text-center">
+                  <div className="p-7 text-center sm:p-8">
                     <p className="font-medium text-slate-800">
                       No recent activity yet
                     </p>
@@ -269,13 +376,24 @@ function Dashboard() {
               </div>
             </section>
 
-            <section className="mt-10">
-              <h2 className="text-xl font-semibold text-slate-900">
-                Your groups
-              </h2>
+            <section className="mt-7 sm:mt-10">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold text-slate-900 sm:text-xl">
+                  Your groups
+                </h2>
+                {data.groups.length > 0 && (
+                  <Link
+                    to="/groups"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#455e4c] sm:hidden"
+                  >
+                    See all
+                    <ArrowRight size={13} />
+                  </Link>
+                )}
+              </div>
 
               {data.groups.length === 0 ? (
-                <div className="mt-4 rounded-xl border border-dashed border-[#cfd4ca] bg-white p-8 text-center">
+                <div className="mt-3 rounded-2xl border border-dashed border-[#cfd4ca] bg-white p-7 text-center sm:mt-4 sm:rounded-xl sm:p-8">
                   <p className="font-medium text-slate-800">
                     You haven&apos;t joined any groups yet.
                   </p>
@@ -287,24 +405,64 @@ function Dashboard() {
                   </Link>
                 </div>
               ) : (
-                <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {data.groups.map((group) => (
-                    <Link
-                      key={group._id}
-                      to={`/groups/${group._id}`}
-                      className="rounded-xl border border-slate-200 bg-white p-5 transition hover:border-[#b7bfb2] hover:shadow-sm"
-                    >
-                      <h3 className="font-semibold text-slate-900">
-                        {group.name}
-                      </h3>
-                      <p className="mt-2 line-clamp-2 text-sm text-slate-500">
-                        {group.description || "No group description"}
-                      </p>
-                      <p className="mt-4 text-sm font-semibold text-[#455e4c]">
-                        View group →
-                      </p>
-                    </Link>
-                  ))}
+                <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:mt-4 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
+                  {data.groups.map((group) => {
+                    const groupNet = group.netBalancePaise || 0;
+                    return (
+                      <Link
+                        key={group._id}
+                        to={`/groups/${group._id}`}
+                        className="min-w-[248px] snap-start rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(30,36,31,0.04)] transition active:scale-[0.98] hover:border-[#b7bfb2] hover:shadow-sm sm:min-w-0 sm:rounded-xl sm:p-5 sm:shadow-none"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="truncate font-semibold text-slate-900">
+                            {group.name}
+                          </h3>
+                          <span
+                            className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums sm:text-[11px] ${
+                              groupNet > 0
+                                ? "bg-[#dcfce7] text-[#15803d]"
+                                : groupNet < 0
+                                  ? "bg-[#fee2e2] text-[#b91c1c]"
+                                  : "bg-[#f1f3ee] text-[#4b554c]"
+                            }`}
+                          >
+                            {groupNet > 0
+                              ? `+${formatMoney(groupNet)}`
+                              : groupNet < 0
+                                ? `-${formatMoney(Math.abs(groupNet))}`
+                                : "Settled"}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 line-clamp-1 text-xs text-slate-500 sm:mt-2 sm:line-clamp-2 sm:text-sm">
+                          {group.description || "No group description"}
+                        </p>
+
+                        <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#f5f4ef] px-3 py-2 sm:rounded-lg">
+                          <div>
+                            <p className="text-[10px] font-medium text-[#5e655d] sm:text-[11px]">
+                              Paid by me
+                            </p>
+                            <p className="mt-0.5 text-xs font-bold tabular-nums text-[#15803d] sm:text-sm">
+                              {formatMoney(group.paidByMePaise || 0)}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[10px] font-medium text-[#5e655d] sm:text-[11px]">
+                              My expense share
+                            </p>
+                            <p className="mt-0.5 text-xs font-bold tabular-nums text-[#232824] sm:text-sm">
+                              {formatMoney(group.mySharePaise || 0)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <p className="mt-3 hidden text-sm font-semibold text-[#455e4c] sm:mt-3.5 sm:block">
+                          View group →
+                        </p>
+                      </Link>
+                    );
+                  })}
                 </div>
               )}
             </section>

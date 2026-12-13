@@ -11,9 +11,15 @@ const { recordSettlementActivity } = require("../services/activityService");
 
 const getId = (value) => String(value?._id || value);
 
+const isRemovedByUser = (group, userId) =>
+  Array.isArray(group.removedBy) &&
+  group.removedBy.some((id) => getId(id) === String(userId));
+
 const isGroupMember = (group, userId) => {
-  return group.members.some(
-    (member) => getId(member.user) === String(userId)
+  return (
+    group.members.some(
+      (member) => getId(member.user) === String(userId)
+    ) && !isRemovedByUser(group, userId)
   );
 };
 

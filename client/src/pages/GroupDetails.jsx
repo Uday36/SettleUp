@@ -70,7 +70,17 @@ function GroupDetails() {
   }, [loadGroup]);
 
   const isAdmin =
-    getUserId(group?.createdBy) === currentUserId;
+    getUserId(group?.createdBy) === currentUserId ||
+    Boolean(
+      group?.members?.some(
+        (member) =>
+          getUserId(member.user) === currentUserId && member.role === "admin"
+      )
+    );
+
+  const removedSet = new Set(
+    (group?.removedBy || []).map((memberId) => String(getUserId(memberId)))
+  );
 
   const handleUpdate = async (e) => {
     e.preventDefault();
@@ -90,16 +100,18 @@ function GroupDetails() {
 
   const handleDelete = async () => {
     const confirmed = window.confirm(
-      "Are you sure you want to delete this group?"
+      "Remove this group from your account? All settlements must be completed, and your Activity history will be preserved."
     );
 
     if (!confirmed) return;
 
     try {
+      setError("");
       await deleteGroup(id);
       navigate("/groups", { replace: true });
     } catch (error) {
-      setError(error.response?.data?.message || "Unable to delete group");
+      setError(error.response?.data?.message || "Unable to remove group");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
@@ -166,22 +178,32 @@ function GroupDetails() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-10">
+      <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-10">
+        <div className="mb-3 sm:hidden">
+          <Link
+            to="/groups"
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#343a35]"
+          >
+            <ArrowLeft size={14} />
+            Back to groups
+          </Link>
+        </div>
+
         {error && (
-          <p className="mb-6 rounded-lg bg-red-50 p-4 text-sm text-red-600">
+          <p className="mb-4 rounded-xl bg-red-50 p-3.5 text-xs text-red-600 sm:mb-6 sm:rounded-lg sm:p-4 sm:text-sm">
             {error}
           </p>
         )}
 
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold">{group.name}</h1>
+        <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold sm:text-3xl">{group.name}</h1>
 
-            <p className="mt-2 text-slate-500">
+            <p className="mt-1.5 text-sm text-slate-500 sm:mt-2">
               {group.description || "No description added"}
             </p>
 
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 sm:mt-3 sm:text-sm">
               <UserAvatar user={group.createdBy} size="xs" />
               <span>Created by {group.createdBy?.name || "Unknown"}</span>
               {getUserId(group.createdBy) === currentUserId && (
@@ -192,33 +214,33 @@ function GroupDetails() {
             </div>
           </div>
 
-          {isAdmin && (
-            <div className="flex flex-wrap gap-2">
+          <div className="flex w-full gap-2.5 sm:w-auto sm:gap-2">
+            {isAdmin && (
               <button
                 onClick={() => setEditing(!editing)}
-                className="flex items-center gap-2 rounded-lg border border-slate-200 bg-[#fbfbf8] px-4 py-2.5 text-sm font-medium text-[#2b312c] hover:bg-[#f1f3ee]"
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-[#fbfbf8] px-4 py-2.5 text-sm font-medium text-[#2b312c] hover:bg-[#f1f3ee] sm:flex-initial sm:rounded-lg"
               >
-                <Pencil size={16} />
+                <Pencil size={15} className="sm:size-4" />
                 Edit group
               </button>
+            )}
 
-              <button
-                onClick={handleDelete}
-                className="flex items-center gap-2 rounded-lg border border-[#fecaca] bg-[#fffafa] px-4 py-2.5 text-sm font-medium text-[#b91c1c] hover:bg-[#fef2f2]"
-              >
-                <Trash2 size={16} />
-                Delete
-              </button>
-            </div>
-          )}
+            <button
+              onClick={handleDelete}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#fecaca] bg-[#fffafa] px-4 py-2.5 text-sm font-medium text-[#b91c1c] hover:bg-[#fef2f2] sm:flex-initial sm:rounded-lg"
+            >
+              <Trash2 size={15} className="sm:size-4" />
+              Remove group
+            </button>
+          </div>
         </div>
 
         {editing && isAdmin && (
           <form
             onSubmit={handleUpdate}
-            className="mt-8 max-w-xl space-y-4 rounded-xl border border-slate-200 bg-white p-6"
+            className="mt-5 max-w-xl space-y-3.5 rounded-2xl border border-slate-200 bg-white p-4 sm:mt-8 sm:space-y-4 sm:rounded-xl sm:p-6"
           >
-            <h2 className="font-semibold">Edit group details</h2>
+            <h2 className="text-base font-semibold sm:text-lg">Edit group details</h2>
 
             <input
               value={form.name}
@@ -227,7 +249,7 @@ function GroupDetails() {
               }
               required
               maxLength={60}
-              className="w-full rounded-lg border border-slate-200 px-4 py-3"
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm sm:rounded-lg sm:px-4 sm:py-3 sm:text-base"
               placeholder="Group name"
             />
 
@@ -238,14 +260,14 @@ function GroupDetails() {
               }
               maxLength={250}
               rows={3}
-              className="w-full rounded-lg border border-slate-200 px-4 py-3"
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm sm:rounded-lg sm:px-4 sm:py-3 sm:text-base"
               placeholder="Description"
             />
 
-            <div className="flex gap-3">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:gap-3">
               <button
                 disabled={saving}
-                className="rounded-lg bg-slate-900 px-5 py-2.5 text-white disabled:opacity-50"
+                className="w-full rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50 sm:w-auto sm:rounded-lg sm:text-base"
               >
                 {saving ? "Saving..." : "Save changes"}
               </button>
@@ -253,7 +275,7 @@ function GroupDetails() {
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="rounded-lg border border-slate-200 bg-[#fbfbf8] px-5 py-2.5 text-sm font-medium text-[#2b312c] hover:bg-[#f1f3ee]"
+                className="w-full rounded-xl border border-slate-200 bg-[#fbfbf8] px-5 py-2.5 text-sm font-medium text-[#2b312c] hover:bg-[#f1f3ee] sm:w-auto sm:rounded-lg"
               >
                 Cancel
               </button>
@@ -261,11 +283,13 @@ function GroupDetails() {
           </form>
         )}
 
-        <section className="mt-10 rounded-xl border border-slate-200 bg-white p-6">
-          <div className="flex items-center gap-2">
-            <Users size={20} />
+        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:mt-10 sm:rounded-xl sm:p-6">
+          <div className="flex items-center gap-2.5 sm:gap-2">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#e9efea] text-[#455e4c] sm:size-auto sm:rounded-none sm:bg-transparent sm:text-current">
+              <Users size={16} className="sm:size-5" />
+            </span>
 
-            <h2 className="text-xl font-semibold">
+            <h2 className="text-base font-semibold sm:text-xl">
               Members ({group.members.length})
             </h2>
           </div>
@@ -273,7 +297,7 @@ function GroupDetails() {
           {isAdmin && (
             <form
               onSubmit={handleAddMember}
-              className="mt-6 flex flex-col gap-3 sm:flex-row"
+              className="mt-4 flex flex-col gap-2.5 sm:mt-6 sm:flex-row sm:gap-3"
             >
               <input
                 type="email"
@@ -281,52 +305,58 @@ function GroupDetails() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter registered user's email"
                 required
-                className="min-w-0 flex-1 rounded-lg border border-slate-200 px-4 py-3"
+                className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm sm:rounded-lg sm:px-4 sm:py-3 sm:text-base"
               />
 
               <button
                 disabled={saving}
-                className="flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-5 py-3 text-white disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50 sm:rounded-lg sm:py-3 sm:text-base"
               >
-                <UserPlus size={17} />
+                <UserPlus size={16} className="sm:size-[17px]" />
                 Add member
               </button>
             </form>
           )}
 
-          <div className="mt-6 divide-y divide-slate-100">
+          <div className="mt-4 divide-y divide-slate-100 sm:mt-6">
             {group.members.map((member) => {
               const memberUser = member.user;
               const memberId = getUserId(memberUser);
               const isCreator =
                 memberId === getUserId(group.createdBy);
+              const hasRemovedGroup = removedSet.has(String(memberId));
 
               return (
                 <div
                   key={memberId}
-                  className="flex items-center justify-between gap-3 py-4"
+                  className="flex items-center justify-between gap-2.5 py-3 sm:gap-3 sm:py-4"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                     <UserAvatar user={memberUser} size="md" />
                     <div className="min-w-0">
-                      <p className="flex items-center gap-2 truncate font-medium">
+                      <p className="flex items-center gap-1.5 truncate text-sm font-medium sm:gap-2 sm:text-base">
                         <span className="truncate">{memberUser.name}</span>
                         {memberId === currentUserId && (
-                          <span className="inline-flex shrink-0 items-center rounded-full bg-[#e9efea] px-2 py-0.5 text-[11px] font-semibold text-[#3a5241]">
+                          <span className="inline-flex shrink-0 items-center rounded-full bg-[#e9efea] px-2 py-0.5 text-[10px] font-semibold text-[#3a5241] sm:text-[11px]">
                             You
+                          </span>
+                        )}
+                        {hasRemovedGroup && (
+                          <span className="inline-flex shrink-0 items-center rounded-full bg-[#f1f3ee] px-2 py-0.5 text-[10px] font-medium text-[#5e655d] sm:text-[11px]">
+                            Left
                           </span>
                         )}
                       </p>
 
-                      <p className="truncate text-sm text-slate-500">
+                      <p className="truncate text-xs text-slate-500 sm:text-sm">
                         {memberUser.email}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold sm:px-3 sm:py-1 sm:text-xs ${
                         isCreator
                           ? "bg-[#e6f0e8] text-[#2e4d38]"
                           : "bg-[#f1f3ee] text-[#4b554c]"
@@ -338,7 +368,7 @@ function GroupDetails() {
                     {isAdmin && !isCreator && (
                       <button
                         onClick={() => handleRemoveMember(memberId)}
-                        className="text-sm font-medium text-[#b91c1c] hover:text-[#991b1b] hover:underline"
+                        className="rounded-lg border border-[#fecaca] bg-[#fffafa] px-2.5 py-1 text-xs font-medium text-[#b91c1c] hover:bg-[#fef2f2] sm:border-0 sm:bg-transparent sm:p-0 sm:text-sm sm:hover:bg-transparent sm:hover:text-[#991b1b] sm:hover:underline"
                       >
                         Remove
                       </button>
@@ -354,7 +384,7 @@ function GroupDetails() {
         <ExpenseManager
           key={`${group._id}-${group.members
             .map((member) => getUserId(member.user))
-            .join("-")}`}
+            .join("-")}-${removedSet.size}`}
           group={group}
           onExpensesChanged={triggerBalanceRefresh}
         />

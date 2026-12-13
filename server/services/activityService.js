@@ -345,24 +345,33 @@ const ensureUserActivitySynced = async (userId) => {
   );
 };
 
-const formatActivityDoc = (doc) => ({
-  id: String(doc._id),
-  type: doc.type,
-  status: doc.status || undefined,
-  title: doc.title || undefined,
-  amountPaise: doc.amountPaise ?? undefined,
-  splitType: doc.splitType || undefined,
-  group: doc.group
-    ? { _id: doc.group._id || doc.group, name: doc.group.name || doc.groupName }
-    : doc.groupName
-      ? { _id: null, name: doc.groupName }
-      : null,
-  actor: pickUserSummary(doc.actor),
-  paidBy: pickUserSummary(doc.paidBy),
-  from: pickUserSummary(doc.from),
-  to: pickUserSummary(doc.to),
-  createdAt: doc.createdAt,
-});
+const formatActivityDoc = (doc, userId) => {
+  const removedByUser =
+    !doc.group ||
+    (Array.isArray(doc.group.removedBy) &&
+      doc.group.removedBy.some((id) => String(id) === String(userId)));
+
+  const groupLabel = doc.group?.name || doc.groupName;
+
+  return {
+    id: String(doc._id),
+    type: doc.type,
+    status: doc.status || undefined,
+    title: doc.title || undefined,
+    amountPaise: doc.amountPaise ?? undefined,
+    splitType: doc.splitType || undefined,
+    group: removedByUser
+      ? groupLabel
+        ? { _id: null, name: groupLabel }
+        : null
+      : { _id: doc.group._id || doc.group, name: groupLabel },
+    actor: pickUserSummary(doc.actor),
+    paidBy: pickUserSummary(doc.paidBy),
+    from: pickUserSummary(doc.from),
+    to: pickUserSummary(doc.to),
+    createdAt: doc.createdAt,
+  };
+};
 
 const queryUserActivities = async (userId, { page = 1, limit = 20 } = {}) => {
   await ensureUserActivitySynced(userId);
@@ -379,7 +388,7 @@ const queryUserActivities = async (userId, { page = 1, limit = 20 } = {}) => {
 
   const [docs, total] = await Promise.all([
     Activity.find(query)
-      .populate("group", "name")
+      .populate("group", "name removedBy")
       .populate("actor", "name email avatarUrl")
       .populate("paidBy", "name email avatarUrl")
       .populate("from", "name email avatarUrl")
@@ -394,7 +403,7 @@ const queryUserActivities = async (userId, { page = 1, limit = 20 } = {}) => {
   const totalPages = Math.max(1, Math.ceil(total / safeLimit));
 
   return {
-    activities: docs.map(formatActivityDoc),
+    activities: docs.map((doc) => formatActivityDoc(doc, userId)),
     pagination: {
       page: safePage,
       limit: safeLimit,

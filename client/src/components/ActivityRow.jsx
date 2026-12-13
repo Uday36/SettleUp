@@ -41,13 +41,14 @@ function ActivityRow({ activity, currentUserId }) {
   let badgeIcon = Receipt;
   let badgeTone = "bg-[#f0f1ec] text-[#343a35]";
   let amount = null;
+  let amountTone = "text-slate-900";
 
   if (activity.type === "expense") {
     title = `${actorName} added "${activity.title}"`;
     detail = `${groupName} · Paid by ${labelUser(activity.paidBy, "Unknown")}`;
     badge = (
-      <span className="inline-flex items-center rounded-md bg-[#f1f3ee] px-2 py-0.5 text-[11px] font-medium capitalize text-[#455046]">
-        {activity.splitType} split
+      <span className="inline-flex items-center rounded-md bg-[#f1f3ee] px-1.5 py-0.5 text-[10px] font-medium capitalize text-[#455046] sm:px-2 sm:text-[11px]">
+        {activity.splitType}
       </span>
     );
     badgeIcon = Receipt;
@@ -58,14 +59,14 @@ function ActivityRow({ activity, currentUserId }) {
     const toName = labelUser(activity.to);
     title =
       activity.status === "completed"
-        ? `${fromName} settled payment with ${toName}`
+        ? `${fromName} settled with ${toName}`
         : activity.status === "cancelled"
           ? `${fromName} cancelled payment to ${toName}`
           : `${fromName} recorded payment to ${toName}`;
     detail = groupName;
     badge = (
       <span
-        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize sm:px-2.5 sm:text-[11px] ${
           SETTLEMENT_BADGE[activity.status] || "bg-[#f1f3ee] text-[#4b554c]"
         }`}
       >
@@ -80,6 +81,12 @@ function ActivityRow({ activity, currentUserId }) {
           ? "bg-[#fee2e2] text-[#b91c1c]"
           : "bg-[#fef3c7] text-[#92400e]";
     amount = formatMoney(activity.amountPaise);
+    amountTone =
+      activity.status === "completed"
+        ? "text-[#15803d]"
+        : activity.status === "cancelled"
+          ? "text-[#991b1b] line-through"
+          : "text-[#b45309]";
   } else if (activity.type === "group_created") {
     title = `${actorName} created "${groupName}"`;
     detail = "New group started";
@@ -87,7 +94,7 @@ function ActivityRow({ activity, currentUserId }) {
     badgeTone = "bg-[#e9efea] text-[#455e4c]";
   } else if (activity.type === "member_joined") {
     title = `${actorName} joined "${groupName}"`;
-    detail = "Group membership updated";
+    detail = "Membership updated";
     badgeIcon = UserPlus;
     badgeTone = "bg-[#e9efea] text-[#455e4c]";
   }
@@ -97,9 +104,9 @@ function ActivityRow({ activity, currentUserId }) {
   return (
     <Link
       to={targetUrl}
-      className="flex min-w-0 flex-col justify-between gap-3 p-5 transition-colors hover:bg-[#f9faf7] sm:flex-row sm:items-center"
+      className="flex min-w-0 items-center justify-between gap-3 px-4 py-3.5 transition-colors active:bg-[#f3f5f0] hover:bg-[#f9faf7] sm:px-5 sm:py-4"
     >
-      <div className="flex min-w-0 items-center gap-3.5">
+      <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-3.5">
         <div className="relative shrink-0">
           <UserAvatar user={activity.actor} size="md" />
           <span
@@ -109,18 +116,24 @@ function ActivityRow({ activity, currentUserId }) {
           </span>
         </div>
 
-        <div className="min-w-0">
-          <p className="truncate font-semibold text-slate-900">{title}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#555c55]">
-            <span>{detail}</span>
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-1 text-[13.5px] font-semibold text-slate-900 sm:text-[15px]">
+            {title}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#555c55] sm:gap-2 sm:text-xs">
+            <span className="truncate">{detail}</span>
             {badge}
           </div>
         </div>
       </div>
 
-      <div className="shrink-0 sm:text-right">
-        {amount && <p className="font-semibold text-slate-900">{amount}</p>}
-        <p className="mt-0.5 text-xs text-[#5e655d]">
+      <div className="shrink-0 text-right">
+        {amount && (
+          <p className={`text-[13.5px] font-bold tabular-nums sm:text-[15px] ${amountTone}`}>
+            {amount}
+          </p>
+        )}
+        <p className="mt-0.5 text-[11px] text-[#5e655d] sm:text-xs">
           {formatActivityDate(activity.createdAt)}
         </p>
       </div>

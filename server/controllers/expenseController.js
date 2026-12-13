@@ -10,12 +10,21 @@ const {
   deleteExpenseActivity,
 } = require("../services/activityService");
 
+const isRemovedByUser = (group, userId) =>
+  Array.isArray(group.removedBy) &&
+  group.removedBy.some((id) => String(id._id || id) === String(userId));
+
 const isMember = (group, userId) =>
   group.members.some((member) =>
     member.user._id
       ? member.user._id.toString() === userId.toString()
       : member.user.toString() === userId.toString()
-  );
+  ) && !isRemovedByUser(group, userId);
+
+const getActiveMemberIds = (group) =>
+  group.members
+    .map((member) => String(member.user?._id || member.user))
+    .filter((id) => !isRemovedByUser(group, id));
 
 const getGroup = async (groupId, userId) => {
   if (!mongoose.Types.ObjectId.isValid(groupId)) {
@@ -150,13 +159,11 @@ const createExpense = async (req, res) => {
       });
     }
 
-    const memberIds = group.members.map((member) =>
-      member.user.toString()
-    );
+    const memberIds = getActiveMemberIds(group);
 
     if (!memberIds.includes(String(paidBy))) {
       return res.status(400).json({
-        message: "Payer must be a group member",
+        message: "Payer must be an active group member",
       });
     }
 
@@ -172,7 +179,7 @@ const createExpense = async (req, res) => {
       )
     ) {
       return res.status(400).json({
-        message: "All participants must belong to this group",
+        message: "All participants must be active members of this group",
       });
     }
 
@@ -225,7 +232,12 @@ const updateExpense = async (req, res) => {
       expense.createdBy.toString() === req.user._id.toString();
 
     const isGroupCreator =
-      group.createdBy.toString() === req.user._id.toString();
+      group.createdBy.toString() === req.user._id.toString() ||
+      group.members.some(
+        (member) =>
+          member.user.toString() === req.user._id.toString() &&
+          member.role === "admin"
+      );
 
     if (!isCreator && !isGroupCreator) {
       return res.status(403).json({
@@ -248,13 +260,11 @@ const updateExpense = async (req, res) => {
       });
     }
 
-    const memberIds = group.members.map((member) =>
-      member.user.toString()
-    );
+    const memberIds = getActiveMemberIds(group);
 
     if (!memberIds.includes(String(paidBy))) {
       return res.status(400).json({
-        message: "Payer must be a group member",
+        message: "Payer must be an active group member",
       });
     }
 
@@ -270,7 +280,7 @@ const updateExpense = async (req, res) => {
       )
     ) {
       return res.status(400).json({
-        message: "All participants must belong to this group",
+        message: "All participants must be active members of this group",
       });
     }
 
@@ -320,7 +330,12 @@ const deleteExpense = async (req, res) => {
       expense.createdBy.toString() === req.user._id.toString();
 
     const isGroupCreator =
-      group.createdBy.toString() === req.user._id.toString();
+      group.createdBy.toString() === req.user._id.toString() ||
+      group.members.some(
+        (member) =>
+          member.user.toString() === req.user._id.toString() &&
+          member.role === "admin"
+      );
 
     if (!isCreator && !isGroupCreator) {
       return res.status(403).json({

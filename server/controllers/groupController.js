@@ -9,26 +9,45 @@ const {
   getUserCacheVersion,
   getCache,
   setCache,
+  invalidateGroupCache,
   invalidateUsersCache,
   invalidateGroupAndMembersCache,
 } = require("../config/redis");
+const { getGroupFinancials } = require("../services/balanceService");
 const {
   recordGroupCreatedActivity,
   recordMemberJoinedActivity,
   updateGroupNameOnActivities,
-  deleteGroupActivities,
+  ensureUserActivitySynced,
 } = require("../services/activityService");
 
 const escapeRegex = (value) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const getRefId = (value) => String(value?._id || value || "");
+
+const isRemovedByUser = (group, userId) =>
+  Array.isArray(group.removedBy) &&
+  group.removedBy.some((id) => getRefId(id) === String(userId));
+
+const isActiveMember = (group, userId) =>
+  group.members.some((member) => getRefId(member.user) === String(userId)) &&
+  !isRemovedByUser(group, userId);
+
 const isGroupAdmin = (group, userId) => {
-  return group.createdBy.equals(userId);
+  if (!isActiveMember(group, userId)) return false;
+  if (group.createdBy.equals(userId)) return true;
+  return group.members.some(
+    (member) => member.user.equals(userId) && member.role === "admin"
+  );
 };
 
 const getGroups = async (req, res) => {
   try {
-    const query = { "members.user": req.user._id };
+    const query = {
+      "members.user": req.user._id,
+      removedBy: { $ne: req.user._id },
+    };
     const search =
       typeof req.query.search === "string" ? req.query.search.trim() : "";
 
@@ -182,6 +201,12 @@ const getGroupById = async (req, res) => {
       });
     }
 
+    if (isRemovedByUser(group, req.user._id)) {
+      return res.status(404).json({
+        message: "Group has been removed from your account",
+      });
+    }
+
     return res.status(200).json({ group });
   } catch (error) {
     console.error("Get Group Error:", error);
@@ -256,7 +281,10 @@ const deleteGroup = async (req, res) => {
       });
     }
 
-    const group = await Group.findById(req.params.id);
+    const group = await Group.findById(req.params.id).populate(
+      "members.user",
+      "name email avatarUrl"
+    );
 
     if (!group) {
       return res.status(404).json({
@@ -264,35 +292,92 @@ const deleteGroup = async (req, res) => {
       });
     }
 
-    if (!isGroupAdmin(group, req.user._id)) {
+    const isMember = group.members.some(
+      (member) => getRefId(member.user) === String(req.user._id)
+    );
+
+    if (!isMember) {
       return res.status(403).json({
-        message: "Only the group creator can delete this group",
+        message: "Only group members can remove this group",
       });
     }
 
-    const hasExpenses = await Expense.exists({
-      group: group._id,
-    });
+    if (isRemovedByUser(group, req.user._id)) {
+      return res.status(404).json({
+        message: "Group has already been removed from your account",
+      });
+    }
 
-    if (hasExpenses) {
+    const financials = await getGroupFinancials(group);
+
+    if (financials.summary.pendingSettlementCount > 0) {
       return res.status(400).json({
-        message: "Delete the group's expenses before deleting the group",
+        message:
+          "Complete or cancel all pending settlements before removing this group",
       });
     }
 
-    await Settlement.deleteMany({ group: group._id });
-    await deleteGroupActivities(group._id);
-    await group.deleteOne();
-    await invalidateGroupAndMembersCache(group);
+    const hasUnsettledBalances = financials.members.some(
+      (member) => member.netBalancePaise !== 0
+    );
+
+    if (hasUnsettledBalances) {
+      return res.status(400).json({
+        message:
+          "All group settlements must be completed before removing this group",
+      });
+    }
+
+    const allMemberIds = group.members
+      .map((member) => getRefId(member.user))
+      .filter(Boolean);
+
+    // Ensure recent financial history is persisted in Activity before detaching or cleaning up
+    await ensureUserActivitySynced(req.user._id);
+
+    group.removedBy = group.removedBy || [];
+    if (!isRemovedByUser(group, req.user._id)) {
+      group.removedBy.push(req.user._id);
+    }
+
+    const activeMembers = group.members.filter(
+      (member) => !isRemovedByUser(group, getRefId(member.user))
+    );
+
+    if (activeMembers.length === 0) {
+      await Promise.all(
+        allMemberIds.map((memberId) => ensureUserActivitySynced(memberId))
+      );
+      await Settlement.deleteMany({ group: group._id });
+      await Expense.deleteMany({ group: group._id });
+      await group.deleteOne();
+      await Promise.all([
+        invalidateGroupCache(group._id),
+        invalidateUsersCache(allMemberIds),
+      ]);
+    } else {
+      const hasRemainingAdmin = activeMembers.some(
+        (member) => member.role === "admin"
+      );
+      if (!hasRemainingAdmin) {
+        activeMembers[0].role = "admin";
+      }
+
+      await group.save();
+      await Promise.all([
+        invalidateGroupCache(group._id),
+        invalidateUsersCache(allMemberIds),
+      ]);
+    }
 
     return res.status(200).json({
-      message: "Group deleted successfully",
+      message: "Group removed successfully",
     });
   } catch (error) {
     console.error("Delete Group Error:", error);
 
     return res.status(400).json({
-      message: "Unable to delete group",
+      message: "Unable to remove group",
     });
   }
 };
@@ -342,8 +427,23 @@ const addMember = async (req, res) => {
     );
 
     if (alreadyMember) {
-      return res.status(409).json({
-        message: "User is already a group member",
+      if (!isRemovedByUser(group, user._id)) {
+        return res.status(409).json({
+          message: "User is already a group member",
+        });
+      }
+
+      group.removedBy = (group.removedBy || []).filter(
+        (id) => !id.equals(user._id)
+      );
+      await group.save();
+      await recordMemberJoinedActivity(group, user._id);
+      await invalidateGroupAndMembersCache(group);
+      await group.populate("members.user", "name email avatarUrl");
+
+      return res.status(200).json({
+        message: "Member restored to group successfully",
+        group,
       });
     }
 

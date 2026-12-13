@@ -38,6 +38,12 @@ const groupSchema = new mongoose.Schema(
         },
       },
     ],
+    removedBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
   },
   { timestamps: true }
 );

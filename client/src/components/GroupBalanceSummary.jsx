@@ -267,13 +267,13 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
     visibleSettlementCount > INITIAL_SETTLEMENT_COUNT;
 
   return (
-    <section className="mt-8 space-y-6">
+    <section className="mt-6 space-y-5 sm:mt-8 sm:space-y-6">
       <div>
-        <h2 className="text-2xl font-semibold text-slate-900">
+        <h2 className="text-xl font-semibold text-slate-900 sm:text-2xl">
           Balances & Settlements
         </h2>
 
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-xs text-slate-500 sm:text-sm">
           Track who pays or receives money and record payments between group members.
         </p>
       </div>
@@ -290,22 +290,22 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <button
           type="button"
           onClick={() => setActiveModal("expenses")}
-          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-[#b7bfb2] hover:bg-[#fcfcf9] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#718b79] focus-visible:ring-offset-2"
+          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition hover:-translate-y-0.5 hover:border-[#b7bfb2] hover:bg-[#fcfcf9] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#718b79] focus-visible:ring-offset-2 sm:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium text-[#4e564f]">Total expenses</p>
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#f0f1ec] text-[#2b312c]">
-              <Receipt size={16} />
+            <p className="text-xs font-medium text-[#4e564f] sm:text-sm">Total expenses</p>
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#f0f1ec] text-[#2b312c] sm:size-8">
+              <Receipt size={15} className="sm:size-4" />
             </span>
           </div>
-          <p className="mt-2 text-xl font-bold text-[#232824]">
+          <p className="mt-2 truncate text-base font-bold tabular-nums text-[#232824] sm:text-xl">
             {formatMoney(summary.totalExpensePaise)}
           </p>
-          <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#5c655d] transition group-hover:text-[#3f5847]">
+          <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#5c655d] transition group-hover:text-[#3f5847] sm:mt-2 sm:text-xs">
             View breakdown
             <ChevronRight
               size={13}
@@ -317,18 +317,18 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
         <button
           type="button"
           onClick={() => setActiveModal("settled")}
-          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-[#b7bfb2] hover:bg-[#fcfcf9] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#718b79] focus-visible:ring-offset-2"
+          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition hover:-translate-y-0.5 hover:border-[#b7bfb2] hover:bg-[#fcfcf9] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#718b79] focus-visible:ring-offset-2 sm:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium text-[#4e564f]">Total settled</p>
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#dcfce7] text-[#15803d]">
-              <CheckCircle2 size={16} />
+            <p className="text-xs font-medium text-[#4e564f] sm:text-sm">Total settled</p>
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#dcfce7] text-[#15803d] sm:size-8">
+              <CheckCircle2 size={15} className="sm:size-4" />
             </span>
           </div>
-          <p className="mt-2 text-xl font-bold text-[#15803d]">
+          <p className="mt-2 truncate text-base font-bold tabular-nums text-[#15803d] sm:text-xl">
             {formatMoney(summary.totalSettledPaise)}
           </p>
-          <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#5c655d] transition group-hover:text-[#3f5847]">
+          <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#5c655d] transition group-hover:text-[#3f5847] sm:mt-2 sm:text-xs">
             View settled history
             <ChevronRight
               size={13}
@@ -340,18 +340,18 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
         <button
           type="button"
           onClick={() => setActiveModal("members")}
-          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-[#b7bfb2] hover:bg-[#fcfcf9] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#718b79] focus-visible:ring-offset-2"
+          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition hover:-translate-y-0.5 hover:border-[#b7bfb2] hover:bg-[#fcfcf9] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#718b79] focus-visible:ring-offset-2 sm:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium text-[#4e564f]">Group members</p>
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#e9efea] text-[#455e4c]">
-              <Users size={16} />
+            <p className="text-xs font-medium text-[#4e564f] sm:text-sm">Group members</p>
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#e9efea] text-[#455e4c] sm:size-8">
+              <Users size={15} className="sm:size-4" />
             </span>
           </div>
-          <p className="mt-2 text-xl font-bold text-[#232824]">
+          <p className="mt-2 text-base font-bold tabular-nums text-[#232824] sm:text-xl">
             {summary.memberCount}
           </p>
-          <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#5c655d] transition group-hover:text-[#3f5847]">
+          <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#5c655d] transition group-hover:text-[#3f5847] sm:mt-2 sm:text-xs">
             View balances
             <ChevronRight
               size={13}
@@ -363,22 +363,22 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
         <button
           type="button"
           onClick={() => setActiveModal("pending")}
-          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-[#b7bfb2] hover:bg-[#fcfcf9] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#718b79] focus-visible:ring-offset-2"
+          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition hover:-translate-y-0.5 hover:border-[#b7bfb2] hover:bg-[#fcfcf9] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#718b79] focus-visible:ring-offset-2 sm:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium text-[#4e564f]">Pending payments</p>
+            <p className="text-xs font-medium text-[#4e564f] sm:text-sm">Pending payments</p>
             <span
-              className={`grid size-8 shrink-0 place-items-center rounded-lg ${
+              className={`grid size-7 shrink-0 place-items-center rounded-lg sm:size-8 ${
                 summary.pendingSettlementCount > 0
                   ? "bg-[#fef3c7] text-[#92400e]"
                   : "bg-[#f0f1ec] text-[#4e564f]"
               }`}
             >
-              <Clock size={16} />
+              <Clock size={15} className="sm:size-4" />
             </span>
           </div>
           <p
-            className={`mt-2 text-xl font-bold ${
+            className={`mt-2 text-base font-bold tabular-nums sm:text-xl ${
               summary.pendingSettlementCount > 0
                 ? "text-[#b45309]"
                 : "text-[#232824]"
@@ -386,7 +386,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
           >
             {summary.pendingSettlementCount}
           </p>
-          <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#5c655d] transition group-hover:text-[#3f5847]">
+          <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#5c655d] transition group-hover:text-[#3f5847] sm:mt-2 sm:text-xs">
             View payment details
             <ChevronRight
               size={13}
@@ -396,15 +396,15 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
         </button>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h3 className="text-lg font-semibold text-slate-900">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+        <h3 className="text-base font-semibold text-slate-900 sm:text-lg">
           Your balance
         </h3>
 
         {myBalance ? (
-          <div className="mt-3">
+          <div className="mt-2.5 sm:mt-3">
             <p
-              className={`text-2xl font-semibold ${
+              className={`text-xl font-bold tabular-nums sm:text-2xl sm:font-semibold ${
                 myBalance.netBalancePaise > 0
                   ? "text-emerald-600"
                   : myBalance.netBalancePaise < 0
@@ -421,42 +421,57 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
                   : "You are settled"}
             </p>
 
-            <p className="mt-2 text-sm text-slate-500">
+            <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-xl bg-[#f5f4ef] p-3 sm:hidden">
+              <div>
+                <p className="text-[11px] font-medium text-[#5e655d]">You paid</p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#232824]">
+                  {formatMoney(myBalance.paidPaise)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-medium text-[#5e655d]">Your share</p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#232824]">
+                  {formatMoney(myBalance.sharePaise)}
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-2 hidden text-sm text-slate-500 sm:block">
               You paid {formatMoney(myBalance.paidPaise)} and your
               expense share is {formatMoney(myBalance.sharePaise)}.
             </p>
           </div>
         ) : (
-          <p className="mt-3 text-sm text-slate-500">
+          <p className="mt-2.5 text-xs text-slate-500 sm:mt-3 sm:text-sm">
             Your balance is not available.
           </p>
         )}
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h3 className="text-lg font-semibold text-slate-900">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+        <h3 className="text-base font-semibold text-slate-900 sm:text-lg">
           Member balances
         </h3>
 
-        <div className="mt-4 divide-y divide-slate-100">
+        <div className="mt-3 divide-y divide-slate-100 sm:mt-4">
           {financials.members.map((member) => (
             <div
               key={member.userId}
-              className="flex flex-col justify-between gap-2 py-4 sm:flex-row sm:items-center"
+              className="flex items-center justify-between gap-2.5 py-3 sm:gap-2 sm:py-4"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                 <UserAvatar user={member} size="md" />
-                <div>
-                  <p className="font-medium text-slate-900">
-                    {member.name}
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 truncate text-sm font-medium text-slate-900 sm:text-base">
+                    <span className="truncate">{member.name}</span>
                     {member.userId === currentUserId && (
-                      <span className="ml-2 inline-flex items-center rounded-full bg-[#e9efea] px-2 py-0.5 text-[11px] font-semibold text-[#3a5241]">
+                      <span className="inline-flex shrink-0 items-center rounded-full bg-[#e9efea] px-2 py-0.5 text-[10px] font-semibold text-[#3a5241] sm:ml-0.5 sm:text-[11px]">
                         You
                       </span>
                     )}
                   </p>
 
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500 sm:mt-1 sm:truncate sm:text-xs">
                     Paid {formatMoney(member.paidPaise)} · Share{" "}
                     {formatMoney(member.sharePaise)}
                   </p>
@@ -464,7 +479,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
               </div>
 
               <span
-                className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
+                className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums sm:px-3 sm:text-xs ${
                   member.netBalancePaise > 0
                     ? "bg-[#dcfce7] text-[#15803d]"
                     : member.netBalancePaise < 0
@@ -489,23 +504,23 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h3 className="text-lg font-semibold text-slate-900">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+        <h3 className="text-base font-semibold text-slate-900 sm:text-lg">
           Suggested payments
         </h3>
 
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-xs text-slate-500 sm:text-sm">
           These payments can settle the group's outstanding balances.
         </p>
 
         {financials.suggestions.length === 0 ? (
-          <p className="mt-5 rounded-xl border border-[#cde3d2] bg-[#ecfdf3] p-4 text-sm font-medium text-[#166534]">
+          <p className="mt-4 rounded-xl border border-[#cde3d2] bg-[#ecfdf3] p-3.5 text-xs font-medium text-[#166534] sm:mt-5 sm:p-4 sm:text-sm">
             {summary.pendingSettlementCount > 0
               ? "Pending payment requests already cover the remaining balances."
               : "Everyone is settled. There are no payments to make."}
           </p>
         ) : (
-          <div className="mt-4 divide-y divide-slate-100">
+          <div className="mt-3 divide-y divide-slate-100 sm:mt-4">
             {financials.suggestions.map((suggestion, index) => {
               const canPay =
                 suggestion.from.userId === currentUserId;
@@ -513,10 +528,10 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
               return (
                 <div
                   key={`${suggestion.from.userId}-${suggestion.to.userId}-${index}`}
-                  className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-2.5 py-3.5 sm:flex-row sm:items-center sm:gap-3 sm:py-4"
                 >
-                  <div>
-                    <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-slate-900 sm:gap-2 sm:text-base">
                       <UserAvatar user={suggestion.from} size="xs" />
                       <span>{suggestion.from.name}</span>
                       {suggestion.from.userId === currentUserId && (
@@ -536,7 +551,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
                       )}
                     </p>
 
-                    <p className="mt-1 text-sm font-semibold text-slate-700">
+                    <p className="mt-1 text-sm font-bold tabular-nums text-slate-700 sm:font-semibold">
                       {formatMoney(suggestion.amountPaise)}
                     </p>
                   </div>
@@ -545,7 +560,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
                     <button
                       onClick={() => handleCreateSettlement(suggestion)}
                       disabled={Boolean(actionLoading)}
-                      className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:rounded-lg sm:py-2"
                     >
                       {actionLoading === suggestion.to.userId
                         ? "Please wait..."
@@ -559,10 +574,10 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
         )}
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h3 className="text-lg font-semibold text-slate-900">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <h3 className="text-base font-semibold text-slate-900 sm:text-lg">
               Settlement history
             </h3>
 
@@ -580,7 +595,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
               setVisibleSettlementCount(INITIAL_SETTLEMENT_COUNT);
             }}
             aria-label="Filter settlement history by status"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-[#2b312c] outline-none focus:border-slate-500"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#2b312c] outline-none focus:border-slate-500 sm:w-auto sm:rounded-lg sm:py-1.5"
           >
             <option value="">All statuses</option>
             <option value="pending">Pending</option>
@@ -618,10 +633,10 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
                 return (
                   <div
                     key={settlement._id}
-                    className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-2.5 py-3.5 sm:flex-row sm:items-center sm:gap-3 sm:py-4"
                   >
                     <div>
-                      <p className="flex flex-wrap items-center gap-1.5 font-medium text-slate-900">
+                      <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-slate-900 sm:text-base">
                         <UserAvatar user={settlement.from} size="xs" />
                         <span>{settlement.from?.name}</span>
                         {isSender && (
@@ -641,18 +656,20 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
                         )}
                       </p>
 
-                      <p className="mt-1 text-sm font-semibold text-slate-700">
-                        {formatMoney(settlement.amountPaise)}
-                      </p>
+                      <div className="mt-1.5 flex items-center justify-between gap-2 sm:mt-1 sm:block">
+                        <p className="text-sm font-bold tabular-nums text-slate-700 sm:font-semibold">
+                          {formatMoney(settlement.amountPaise)}
+                        </p>
 
-                      <span
-                        className={`mt-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
-                          STATUS_BADGE_STYLES[settlement.status] ||
-                          "bg-[#f1f3ee] text-[#4b554c]"
-                        }`}
-                      >
-                        {settlement.status}
-                      </span>
+                        <span
+                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize sm:mt-1.5 ${
+                            STATUS_BADGE_STYLES[settlement.status] ||
+                            "bg-[#f1f3ee] text-[#4b554c]"
+                          }`}
+                        >
+                          {settlement.status}
+                        </span>
+                      </div>
                     </div>
 
                     {settlement.status === "pending" && (
@@ -663,7 +680,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
                               handleConfirm(settlement._id)
                             }
                             disabled={Boolean(actionLoading)}
-                            className="rounded-lg bg-[#15803d] px-4 py-2 text-sm font-medium text-white hover:bg-[#166534] disabled:opacity-50"
+                            className="flex-1 rounded-xl bg-[#15803d] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#166534] disabled:opacity-50 sm:flex-initial sm:rounded-lg sm:py-2"
                           >
                             {actionLoading === settlement._id
                               ? "Please wait..."
@@ -677,7 +694,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
                               handleCancel(settlement._id)
                             }
                             disabled={Boolean(actionLoading)}
-                            className="rounded-lg border border-[#fecaca] bg-[#fffafa] px-4 py-2 text-sm font-medium text-[#b91c1c] hover:bg-[#fef2f2] disabled:opacity-50"
+                            className="flex-1 rounded-xl border border-[#fecaca] bg-[#fffafa] px-4 py-2.5 text-sm font-medium text-[#b91c1c] hover:bg-[#fef2f2] disabled:opacity-50 sm:flex-initial sm:rounded-lg sm:py-2"
                           >
                             Cancel request
                           </button>
@@ -725,7 +742,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
       <div className="flex justify-end">
         <button
           onClick={() => Promise.all([loadFinancials(), loadSettlementHistory()])}
-          className="rounded-lg border border-slate-200 bg-[#fbfbf8] px-4 py-2 text-sm font-medium text-[#2b312c] hover:bg-[#f1f3ee]"
+          className="w-full rounded-xl border border-slate-200 bg-[#fbfbf8] px-4 py-2.5 text-sm font-medium text-[#2b312c] hover:bg-[#f1f3ee] sm:w-auto sm:rounded-lg sm:py-2"
         >
           Refresh balances
         </button>
@@ -733,7 +750,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
 
       {activeModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-3 backdrop-blur-[1px] sm:items-center sm:p-4"
           onClick={() => setActiveModal(null)}
         >
           <div
@@ -743,7 +760,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
             className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-4 py-4 sm:px-6 sm:py-5">
               <div>
                 <h3
                   id="summary-detail-modal-title"
@@ -782,7 +799,7 @@ function GroupBalanceSummary({ group, refreshTrigger = 0 }) {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-6 py-4">
+            <div className="flex-1 overflow-y-auto px-4 py-3 sm:px-6 sm:py-4">
               {activeModal === "expenses" && (
                 expensesList.length === 0 ? (
                   <p className="py-6 text-center text-sm text-slate-500">

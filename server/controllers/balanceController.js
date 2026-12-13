@@ -7,11 +7,17 @@ const {
   setCache,
 } = require("../config/redis");
 
+const isRemovedByUser = (group, userId) =>
+  Array.isArray(group.removedBy) &&
+  group.removedBy.some((id) => String(id?._id || id) === String(userId));
+
 const isGroupMember = (group, userId) => {
-  return group.members.some((member) => {
-    const memberId = member.user?._id || member.user;
-    return String(memberId) === String(userId);
-  });
+  return (
+    group.members.some((member) => {
+      const memberId = member.user?._id || member.user;
+      return String(memberId) === String(userId);
+    }) && !isRemovedByUser(group, userId)
+  );
 };
 
 const getGroupBalances = async (req, res) => {

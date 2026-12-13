@@ -148,43 +148,49 @@ function Profile() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <main className="mx-auto max-w-4xl px-5 py-10">
+      <main className="mx-auto max-w-4xl px-4 py-5 sm:px-5 sm:py-10">
         <div>
-          <p className="text-sm text-slate-500">Account settings</p>
-          <h1 className="mt-1 text-3xl font-bold text-slate-900">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500 sm:text-sm sm:normal-case sm:tracking-normal">
+            Account settings
+          </p>
+          <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
             Your profile
           </h1>
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-1.5 text-xs text-slate-500 sm:mt-2 sm:text-sm">
             Update your profile picture, personal details, and password.
           </p>
         </div>
 
         {error && (
-          <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 sm:mt-6 sm:px-4 sm:py-3 sm:text-sm">
             {error}
           </div>
         )}
 
         {success && (
-          <div className="mt-6 flex items-center gap-2 rounded-xl border border-[#bbf7d0] bg-emerald-50 px-4 py-3 text-sm font-medium text-[#166534]">
-            <CheckCircle2 size={16} />
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#bbf7d0] bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-[#166534] sm:mt-6 sm:px-4 sm:py-3 sm:text-sm">
+            <CheckCircle2 size={16} className="shrink-0" />
             <span>{success}</span>
           </div>
         )}
 
         {/* Profile picture card */}
-        <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-5">
-              <UserAvatar user={user} size="xl" />
+        <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 sm:mt-8 sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+            <div className="flex items-center gap-3.5 sm:gap-5">
+              <div className="shrink-0 rounded-full ring-2 ring-[#e9efea] sm:ring-0">
+                <UserAvatar user={user} size="xl" />
+              </div>
 
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">
+              <div className="min-w-0 flex-1">
+                <h2 className="truncate text-base font-semibold text-slate-900 sm:text-lg">
                   {user?.name || "SettleUp user"}
                 </h2>
-                <p className="mt-0.5 text-sm text-slate-500">{user?.email}</p>
+                <p className="mt-0.5 truncate text-xs text-slate-500 sm:text-sm">
+                  {user?.email}
+                </p>
                 {user?.createdAt && (
-                  <p className="mt-1 text-xs text-[#5e655d]">
+                  <p className="mt-1.5 inline-flex items-center rounded-full bg-[#f1f3ee] px-2.5 py-0.5 text-[11px] font-medium text-[#5e655d] sm:mt-1 sm:rounded-none sm:bg-transparent sm:px-0 sm:py-0 sm:text-xs sm:font-normal">
                     Member since{" "}
                     {new Date(user.createdAt).toLocaleDateString("en-IN", {
                       month: "short",
@@ -195,7 +201,7 @@ function Profile() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex w-full items-center gap-2.5 sm:w-auto sm:flex-wrap sm:gap-3">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -208,7 +214,7 @@ function Profile() {
                 type="button"
                 disabled={avatarBusy}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 sm:flex-initial sm:rounded-lg"
               >
                 <Camera size={16} />
                 <span>
@@ -225,7 +231,7 @@ function Profile() {
                   type="button"
                   disabled={avatarBusy}
                   onClick={handleRemoveAvatar}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#fecaca] bg-[#fffafa] px-4 py-2.5 text-sm font-medium text-[#b91c1c] hover:bg-[#fef2f2] disabled:opacity-50"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#fecaca] bg-[#fffafa] px-4 py-2.5 text-sm font-medium text-[#b91c1c] hover:bg-[#fef2f2] disabled:opacity-50 sm:flex-initial sm:rounded-lg"
                 >
                   <Trash2 size={15} />
                   <span>Remove</span>
@@ -236,14 +242,16 @@ function Profile() {
         </section>
 
         {/* Personal info & security */}
-        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <div className="mt-4 grid gap-4 sm:mt-6 sm:gap-6 lg:grid-cols-2">
           <form
             onSubmit={handleProfileSubmit}
-            className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
+            className="space-y-3.5 rounded-2xl border border-slate-200 bg-white p-4 sm:space-y-4 sm:p-6"
           >
-            <div className="flex items-center gap-2">
-              <User size={18} className="text-[#455e4c]" />
-              <h2 className="text-lg font-semibold text-slate-900">
+            <div className="flex items-center gap-2.5 sm:gap-2">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#e9efea] text-[#455e4c] sm:size-auto sm:rounded-none sm:bg-transparent">
+                <User size={16} className="sm:size-[18px]" />
+              </span>
+              <h2 className="text-base font-semibold text-slate-900 sm:text-lg">
                 Personal details
               </h2>
             </div>
@@ -251,7 +259,7 @@ function Profile() {
             <div>
               <label
                 htmlFor="profile-name"
-                className="mb-1.5 block text-sm font-medium text-[#343a35]"
+                className="mb-1.5 block text-xs font-medium text-[#343a35] sm:text-sm"
               >
                 Full name
               </label>
@@ -263,14 +271,14 @@ function Profile() {
                 }
                 maxLength={60}
                 required
-                className="w-full rounded-lg border px-3.5 py-2.5 text-sm"
+                className="w-full rounded-xl border px-3.5 py-2.5 text-sm sm:rounded-lg"
               />
             </div>
 
             <div>
               <label
                 htmlFor="profile-email"
-                className="mb-1.5 block text-sm font-medium text-[#343a35]"
+                className="mb-1.5 block text-xs font-medium text-[#343a35] sm:text-sm"
               >
                 Email address
               </label>
@@ -282,14 +290,14 @@ function Profile() {
                   setProfileForm((prev) => ({ ...prev, email: e.target.value }))
                 }
                 required
-                className="w-full rounded-lg border px-3.5 py-2.5 text-sm"
+                className="w-full rounded-xl border px-3.5 py-2.5 text-sm sm:rounded-lg"
               />
             </div>
 
             <button
               type="submit"
               disabled={savingProfile}
-              className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+              className="w-full rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50 sm:w-auto sm:rounded-lg"
             >
               {savingProfile ? "Saving..." : "Save changes"}
             </button>
@@ -297,11 +305,13 @@ function Profile() {
 
           <form
             onSubmit={handlePasswordSubmit}
-            className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
+            className="space-y-3.5 rounded-2xl border border-slate-200 bg-white p-4 sm:space-y-4 sm:p-6"
           >
-            <div className="flex items-center gap-2">
-              <KeyRound size={18} className="text-[#455e4c]" />
-              <h2 className="text-lg font-semibold text-slate-900">
+            <div className="flex items-center gap-2.5 sm:gap-2">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#e9efea] text-[#455e4c] sm:size-auto sm:rounded-none sm:bg-transparent">
+                <KeyRound size={16} className="sm:size-[18px]" />
+              </span>
+              <h2 className="text-base font-semibold text-slate-900 sm:text-lg">
                 Change password
               </h2>
             </div>
@@ -309,7 +319,7 @@ function Profile() {
             <div>
               <label
                 htmlFor="current-password"
-                className="mb-1.5 block text-sm font-medium text-[#343a35]"
+                className="mb-1.5 block text-xs font-medium text-[#343a35] sm:text-sm"
               >
                 Current password
               </label>
@@ -324,14 +334,14 @@ function Profile() {
                   }))
                 }
                 required
-                className="w-full rounded-lg border px-3.5 py-2.5 text-sm"
+                className="w-full rounded-xl border px-3.5 py-2.5 text-sm sm:rounded-lg"
               />
             </div>
 
             <div>
               <label
                 htmlFor="new-password"
-                className="mb-1.5 block text-sm font-medium text-[#343a35]"
+                className="mb-1.5 block text-xs font-medium text-[#343a35] sm:text-sm"
               >
                 New password
               </label>
@@ -348,14 +358,14 @@ function Profile() {
                 minLength={6}
                 required
                 placeholder="At least 6 characters"
-                className="w-full rounded-lg border px-3.5 py-2.5 text-sm"
+                className="w-full rounded-xl border px-3.5 py-2.5 text-sm sm:rounded-lg"
               />
             </div>
 
             <div>
               <label
                 htmlFor="confirm-password"
-                className="mb-1.5 block text-sm font-medium text-[#343a35]"
+                className="mb-1.5 block text-xs font-medium text-[#343a35] sm:text-sm"
               >
                 Confirm new password
               </label>
@@ -371,14 +381,14 @@ function Profile() {
                 }
                 minLength={6}
                 required
-                className="w-full rounded-lg border px-3.5 py-2.5 text-sm"
+                className="w-full rounded-xl border px-3.5 py-2.5 text-sm sm:rounded-lg"
               />
             </div>
 
             <button
               type="submit"
               disabled={savingPassword}
-              className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+              className="w-full rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50 sm:w-auto sm:rounded-lg"
             >
               {savingPassword ? "Updating..." : "Update password"}
             </button>

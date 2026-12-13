@@ -10,8 +10,6 @@ const expenseRoutes = require("./routes/expenseRoutes");
 const settlementRoutes = require("./routes/settlementRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 
-const { authLimiter } = require("./middleware/rateLimitMiddleware");
-
 const app = express();
 
 app.use(helmet());
@@ -31,7 +29,7 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-app.use("/api/auth", authLimiter, authRoutes);
+app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/groups", groupRoutes);
 app.use("/api/expenses", expenseRoutes);

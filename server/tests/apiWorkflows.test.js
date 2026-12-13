@@ -472,11 +472,313 @@ describe("SettleUp API & Financial Workflows", () => {
     assert.equal(histFiltered.status, 200);
     assert.equal(histFiltered.data.data.length, 1);
 
-    // Delete group now that expenses are deleted -> must also clean up Settlement documents
+    // Alice removes the settled group -> only Alice loses access while Bob & Charlie keep it intact
     const delGroupRes = await apiCall("DELETE", `/groups/${groupId}`, alice.token);
     assert.equal(delGroupRes.status, 200);
+    const remainingForBob = await Settlement.countDocuments({
+      group: groupId,
+      status: "completed",
+    });
+    assert.equal(remainingForBob, 1);
+
+    // Bob and Charlie also remove the group -> when last active member removes, Settlement is cleaned up but Activity history stays
+    const delBobRes = await apiCall("DELETE", `/groups/${groupId}`, bob.token);
+    assert.equal(delBobRes.status, 200);
+    const delCharlieRes = await apiCall("DELETE", `/groups/${groupId}`, charlie.token);
+    assert.equal(delCharlieRes.status, 200);
     const remainingSettlements = await Settlement.countDocuments({ group: groupId });
     assert.equal(remainingSettlements, 0);
+
+    const aliceActAfterRemove = await apiCall("GET", "/dashboard/activity?page=1&limit=20", alice.token);
+    assert.equal(aliceActAfterRemove.status, 200);
+    assert.ok(
+      aliceActAfterRemove.data.data.activities.some((a) => a.type === "settlement" && a.status === "completed")
+    );
+  });
+
+  it("calculates Dashboard Paid by me per group and isolates per-member group removal while preserving Activity", async () => {
+    const stamp = Date.now();
+    const gARes = await apiCall("POST", "/groups", alice.token, {
+      name: `Group Alpha ${stamp}`,
+      description: "First group",
+    });
+    assert.equal(gARes.status, 201);
+    const groupAId = String(gARes.data.group._id);
+    createdGroupIds.push(groupAId);
+
+    const addBobA = await apiCall("POST", `/groups/${groupAId}/members`, alice.token, {
+      email: bob.email,
+    });
+    assert.equal(addBobA.status, 200);
+
+    const gBRes = await apiCall("POST", "/groups", alice.token, {
+      name: `Group Beta ${stamp}`,
+      description: "Second group",
+    });
+    assert.equal(gBRes.status, 201);
+    const groupBId = String(gBRes.data.group._id);
+    createdGroupIds.push(groupBId);
+
+    const addCharlieB = await apiCall("POST", `/groups/${groupBId}/members`, alice.token, {
+      email: charlie.email,
+    });
+    assert.equal(addCharlieB.status, 200);
+
+    // Group A: Alice pays ₹300 (30000p) equally -> Alice +15000p, Bob -15000p
+    const expA = await apiCall("POST", `/groups/${groupAId}/expenses`, alice.token, {
+      title: "Group A Lunch",
+      amountPaise: 30000,
+      paidBy: alice.id,
+      splitType: "equal",
+      participants: [{ user: alice.id }, { user: bob.id }],
+    });
+    assert.equal(expA.status, 201);
+
+    // Group B: Alice pays ₹500 (50000p), Charlie pays ₹400 (40000p) equally
+    const expB1 = await apiCall("POST", `/groups/${groupBId}/expenses`, alice.token, {
+      title: "Group B Stay",
+      amountPaise: 50000,
+      paidBy: alice.id,
+      splitType: "equal",
+      participants: [{ user: alice.id }, { user: charlie.id }],
+    });
+    assert.equal(expB1.status, 201);
+
+    const expB2 = await apiCall("POST", `/groups/${groupBId}/expenses`, charlie.token, {
+      title: "Group B Fuel",
+      amountPaise: 40000,
+      paidBy: charlie.id,
+      splitType: "equal",
+      participants: [{ user: alice.id }, { user: charlie.id }],
+    });
+    assert.equal(expB2.status, 201);
+
+    // Verify Alice's Dashboard calculates each group's Paid by me and My expense share separately
+    const aliceDash = await apiCall("GET", "/dashboard/summary", alice.token);
+    assert.equal(aliceDash.status, 200);
+    const groupASummary = aliceDash.data.data.groups.find((g) => String(g._id) === groupAId);
+    const groupBSummary = aliceDash.data.data.groups.find((g) => String(g._id) === groupBId);
+    assert.ok(groupASummary);
+    assert.ok(groupBSummary);
+    assert.equal(groupASummary.paidByMePaise, 30000);
+    assert.equal(groupASummary.mySharePaise, 15000);
+    assert.equal(groupASummary.netBalancePaise, 15000);
+    assert.equal(groupBSummary.paidByMePaise, 50000);
+    assert.equal(groupBSummary.mySharePaise, 45000);
+    assert.equal(groupBSummary.netBalancePaise, 5000);
+
+    // Bob cannot remove Group A while balances are unsettled
+    const removeUnsettled = await apiCall("DELETE", `/groups/${groupAId}`, bob.token);
+    assert.equal(removeUnsettled.status, 400);
+
+    // Bob creates a pending settlement -> still cannot remove until confirmed/completed
+    const setRes = await apiCall("POST", `/groups/${groupAId}/settlements`, bob.token, {
+      to: alice.id,
+      amountPaise: 15000,
+    });
+    assert.equal(setRes.status, 201);
+
+    const removePending = await apiCall("DELETE", `/groups/${groupAId}`, bob.token);
+    assert.equal(removePending.status, 400);
+
+    // Alice confirms settlement -> Group A is now fully settled
+    const confirmRes = await apiCall(
+      "POST",
+      `/settlements/${setRes.data.data._id}/confirm`,
+      alice.token
+    );
+    assert.equal(confirmRes.status, 200);
+
+    // Regular member Bob removes Group A for himself
+    const bobRemoveRes = await apiCall("DELETE", `/groups/${groupAId}`, bob.token);
+    assert.equal(bobRemoveRes.status, 200);
+
+    // Group A disappears from Bob's groups, details, and dashboard, while Bob's Activity preserves its history
+    const bobGroups = await apiCall("GET", "/groups", bob.token);
+    assert.equal(bobGroups.status, 200);
+    assert.equal(bobGroups.data.groups.some((g) => String(g._id) === groupAId), false);
+
+    const bobGroupDetail = await apiCall("GET", `/groups/${groupAId}`, bob.token);
+    assert.equal(bobGroupDetail.status, 404);
+
+    const bobDash = await apiCall("GET", "/dashboard/summary", bob.token);
+    assert.equal(bobDash.status, 200);
+    assert.equal(bobDash.data.data.groups.some((g) => String(g._id) === groupAId), false);
+    assert.ok(
+      bobDash.data.data.recentActivity.some(
+        (a) => a.group?.name === `Group Alpha ${stamp}` && a.type === "settlement"
+      )
+    );
+
+    const bobAct = await apiCall("GET", "/dashboard/activity?page=1&limit=20", bob.token);
+    assert.equal(bobAct.status, 200);
+    const alphaExpAct = bobAct.data.data.activities.find((a) => a.title === "Group A Lunch");
+    assert.ok(alphaExpAct);
+    assert.equal(alphaExpAct.group?._id, null);
+    assert.equal(alphaExpAct.group?.name, `Group Alpha ${stamp}`);
+
+    // Alice (other member) keeps Group A and all her records/calculations intact
+    const aliceGroupsAfter = await apiCall("GET", "/groups", alice.token);
+    assert.equal(aliceGroupsAfter.status, 200);
+    assert.equal(aliceGroupsAfter.data.groups.some((g) => String(g._id) === groupAId), true);
+
+    const aliceGroupDetail = await apiCall("GET", `/groups/${groupAId}`, alice.token);
+    assert.equal(aliceGroupDetail.status, 200);
+
+    const aliceDashAfter = await apiCall("GET", "/dashboard/summary", alice.token);
+    assert.equal(aliceDashAfter.status, 200);
+    const aliceGroupAAfter = aliceDashAfter.data.data.groups.find(
+      (g) => String(g._id) === groupAId
+    );
+    assert.ok(aliceGroupAAfter);
+    // Alice originally paid ₹300 and received ₹150 confirmed settlement from Bob -> net Paid by me = ₹150
+    assert.equal(aliceGroupAAfter.paidByMePaise, 15000);
+    assert.equal(aliceGroupAAfter.mySharePaise, 15000);
+    assert.equal(aliceGroupAAfter.netBalancePaise, 0);
+
+    // Clean up Group A and B expenses/groups created in this test
+    await apiCall("DELETE", `/expenses/${expA.data.expense._id}`, alice.token);
+    await apiCall("DELETE", `/groups/${groupAId}`, alice.token);
+    await apiCall("DELETE", `/expenses/${expB1.data.expense._id}`, alice.token);
+    await apiCall("DELETE", `/expenses/${expB2.data.expense._id}`, charlie.token);
+    await apiCall("DELETE", `/groups/${groupBId}`, alice.token);
+    await apiCall("DELETE", `/groups/${groupBId}`, charlie.token);
+  });
+
+  it("includes confirmed outgoing settlements in group-wise Paid by me without double-counting across multiple groups", async () => {
+    const stamp = Date.now();
+    const g1Res = await apiCall("POST", "/groups", alice.token, {
+      name: `Settlement Group 1 ${stamp}`,
+    });
+    assert.equal(g1Res.status, 201);
+    const g1Id = String(g1Res.data.group._id);
+    createdGroupIds.push(g1Id);
+
+    const g2Res = await apiCall("POST", "/groups", alice.token, {
+      name: `Settlement Group 2 ${stamp}`,
+    });
+    assert.equal(g2Res.status, 201);
+    const g2Id = String(g2Res.data.group._id);
+    createdGroupIds.push(g2Id);
+
+    await apiCall("POST", `/groups/${g1Id}/members`, alice.token, { email: bob.email });
+    await apiCall("POST", `/groups/${g2Id}/members`, alice.token, { email: charlie.email });
+
+    // Group 1: Alice pays ₹100 (10000p), Bob pays ₹9,900 (990000p), each equal share = ₹5,000 (500000p) -> Alice owes ₹4,900
+    const e1 = await apiCall("POST", `/groups/${g1Id}/expenses`, alice.token, {
+      title: "Snacks",
+      amountPaise: 10000,
+      paidBy: alice.id,
+      splitType: "equal",
+      participants: [{ user: alice.id }, { user: bob.id }],
+    });
+    assert.equal(e1.status, 201);
+
+    const e2 = await apiCall("POST", `/groups/${g1Id}/expenses`, bob.token, {
+      title: "Flights",
+      amountPaise: 990000,
+      paidBy: bob.id,
+      splitType: "equal",
+      participants: [{ user: alice.id }, { user: bob.id }],
+    });
+    assert.equal(e2.status, 201);
+
+    // Group 2: Alice pays ₹300 (30000p) equally with Charlie (share = 15000p)
+    const e3 = await apiCall("POST", `/groups/${g2Id}/expenses`, alice.token, {
+      title: "Cab",
+      amountPaise: 30000,
+      paidBy: alice.id,
+      splitType: "equal",
+      participants: [{ user: alice.id }, { user: charlie.id }],
+    });
+    assert.equal(e3.status, 201);
+
+    // Enable mock Redis cache to verify immediate dashboard cache invalidation on settlement confirmation
+    const store = new Map();
+    setCacheClient({
+      async get(key) {
+        return store.has(key) ? store.get(key) : null;
+      },
+      async set(key, value) {
+        store.set(key, value);
+      },
+      async del(key) {
+        store.delete(key);
+      },
+    });
+
+    // Warm cache before settlement
+    const preDash = await apiCall("GET", "/dashboard/summary", alice.token);
+    assert.equal(preDash.status, 200);
+    assert.equal(preDash.data.data.groups.find((g) => String(g._id) === g1Id).paidByMePaise, 10000);
+    assert.equal(preDash.data.data.summary.paidByMePaise, 40000);
+
+    // Alice submits pending settlement of ₹4,900 -> pending settlement must NOT be included yet
+    const sRes = await apiCall("POST", `/groups/${g1Id}/settlements`, alice.token, {
+      to: bob.id,
+      amountPaise: 490000,
+    });
+    assert.equal(sRes.status, 201);
+
+    const pendingDash = await apiCall("GET", "/dashboard/summary", alice.token);
+    assert.equal(pendingDash.status, 200);
+    assert.equal(pendingDash.data.cached, false);
+    assert.equal(pendingDash.data.data.groups.find((g) => String(g._id) === g1Id).paidByMePaise, 10000);
+    assert.equal(pendingDash.data.data.summary.paidByMePaise, 40000);
+
+    // Confirm settlement -> Group 1 Paid by me immediately becomes ₹5,000 (500000p), Dashboard total ₹5,300 (530000p)
+    const confirmRes = await apiCall(
+      "POST",
+      `/settlements/${sRes.data.data._id}/confirm`,
+      bob.token
+    );
+    assert.equal(confirmRes.status, 200);
+
+    const postDash = await apiCall("GET", "/dashboard/summary", alice.token);
+    assert.equal(postDash.status, 200);
+    assert.equal(postDash.data.cached, false);
+
+    const g1After = postDash.data.data.groups.find((g) => String(g._id) === g1Id);
+    const g2After = postDash.data.data.groups.find((g) => String(g._id) === g2Id);
+    assert.equal(g1After.paidByMePaise, 500000);
+    assert.equal(g1After.mySharePaise, 500000);
+    assert.equal(g1After.netBalancePaise, 0);
+    assert.equal(g2After.paidByMePaise, 30000);
+    assert.equal(g2After.mySharePaise, 15000);
+    assert.equal(g2After.netBalancePaise, 15000);
+
+    assert.equal(postDash.data.data.summary.paidByMePaise, 530000);
+    assert.equal(postDash.data.data.summary.mySharePaise, 515000);
+    assert.equal(postDash.data.data.summary.netBalancePaise, 15000);
+
+    // Receiver (Bob) Paid by me in Group 1 becomes ₹9,900 - ₹4,900 = ₹5,000; combined A + B contribution = ₹10,000
+    const bobDash = await apiCall("GET", "/dashboard/summary", bob.token);
+    assert.equal(bobDash.status, 200);
+    const bobG1 = bobDash.data.data.groups.find((g) => String(g._id) === g1Id);
+    assert.equal(bobG1.paidByMePaise, 500000);
+    assert.equal(bobG1.mySharePaise, 500000);
+    assert.equal(bobG1.netBalancePaise, 0);
+    assert.equal(bobG1.totalGroupSpendingPaise, 1000000);
+    assert.equal(g1After.paidByMePaise + bobG1.paidByMePaise, g1After.totalGroupSpendingPaise);
+
+    // Deleting all expenses after settlement must never produce negative Paid by me on receiver
+    await apiCall("DELETE", `/expenses/${e1.data.expense._id}`, alice.token);
+    await apiCall("DELETE", `/expenses/${e2.data.expense._id}`, bob.token);
+
+    const bobDashAfterDelExp = await apiCall("GET", "/dashboard/summary", bob.token);
+    assert.equal(bobDashAfterDelExp.status, 200);
+    const bobG1Zero = bobDashAfterDelExp.data.data.groups.find((g) => String(g._id) === g1Id);
+    assert.equal(bobG1Zero.paidByMePaise, 0);
+    assert.equal(bobG1Zero.netBalancePaise, 0);
+
+    setCacheClient(null);
+
+    // Clean up remaining group 2 expenses and groups
+    await apiCall("DELETE", `/groups/${g1Id}`, alice.token);
+    await apiCall("DELETE", `/groups/${g1Id}`, bob.token);
+    await apiCall("DELETE", `/expenses/${e3.data.expense._id}`, alice.token);
+    await apiCall("DELETE", `/groups/${g2Id}`, alice.token);
+    await apiCall("DELETE", `/groups/${g2Id}`, charlie.token);
   });
 
   it("enforces 90-day activity retention, automatic cleanup without touching financial records, Overview limit 5, and Activity pagination (20/page)", async () => {

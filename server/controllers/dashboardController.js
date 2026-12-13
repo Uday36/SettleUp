@@ -13,6 +13,42 @@ const { queryUserActivities } = require("../services/activityService");
 const OVERVIEW_ACTIVITY_LIMIT = 5;
 const ACTIVITY_PAGE_LIMIT = 20;
 
+const computeGroupFinancialStats = (
+  expensePaidByMePaise,
+  mySharePaise,
+  sentSettlementsPaise,
+  receivedSettlementsPaise
+) => {
+  const rawBalancePaise = expensePaidByMePaise - mySharePaise;
+
+  if (rawBalancePaise < 0) {
+    const appliedSentPaise = Math.min(
+      sentSettlementsPaise,
+      Math.abs(rawBalancePaise)
+    );
+    return {
+      paidByMePaise: expensePaidByMePaise + appliedSentPaise,
+      netBalancePaise: rawBalancePaise + appliedSentPaise,
+    };
+  }
+
+  if (rawBalancePaise > 0) {
+    const appliedReceivedPaise = Math.min(
+      receivedSettlementsPaise,
+      rawBalancePaise
+    );
+    return {
+      paidByMePaise: expensePaidByMePaise - appliedReceivedPaise,
+      netBalancePaise: rawBalancePaise - appliedReceivedPaise,
+    };
+  }
+
+  return {
+    paidByMePaise: expensePaidByMePaise,
+    netBalancePaise: 0,
+  };
+};
+
 const getDashboardSummary = async (req, res) => {
   try {
     const userId = req.user._id;
@@ -37,6 +73,7 @@ const getDashboardSummary = async (req, res) => {
     const [groups, activityResult] = await Promise.all([
       Group.find({
         "members.user": userId,
+        removedBy: { $ne: userId },
       })
         .select("name description updatedAt")
         .sort({ updatedAt: -1 })
@@ -45,18 +82,8 @@ const getDashboardSummary = async (req, res) => {
     ]);
 
     const groupIds = groups.map((group) => group._id);
-
-    let expenseStats = {
-      expenseCount: 0,
-      totalGroupSpendingPaise: 0,
-      paidByMePaise: 0,
-      mySharePaise: 0,
-    };
-    let settlementStats = {
-      pendingPayments: 0,
-      sentSettlementsPaise: 0,
-      receivedSettlementsPaise: 0,
-    };
+    const expenseByGroup = new Map();
+    const settlementByGroup = new Map();
 
     if (groupIds.length > 0) {
       const [expenseAgg, settlementAgg] = await Promise.all([
@@ -64,6 +91,7 @@ const getDashboardSummary = async (req, res) => {
           { $match: { group: { $in: groupIds } } },
           {
             $project: {
+              group: 1,
               amountPaise: 1,
               paidBy: 1,
               myShare: {
@@ -85,7 +113,7 @@ const getDashboardSummary = async (req, res) => {
           },
           {
             $group: {
-              _id: null,
+              _id: "$group",
               expenseCount: { $sum: 1 },
               totalGroupSpendingPaise: { $sum: "$amountPaise" },
               paidByMePaise: {
@@ -106,7 +134,7 @@ const getDashboardSummary = async (req, res) => {
           },
           {
             $group: {
-              _id: null,
+              _id: "$group",
               pendingPayments: {
                 $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] },
               },
@@ -143,33 +171,72 @@ const getDashboardSummary = async (req, res) => {
         ]),
       ]);
 
-      if (expenseAgg[0]) expenseStats = expenseAgg[0];
-      if (settlementAgg[0]) settlementStats = settlementAgg[0];
+      for (const row of expenseAgg) {
+        expenseByGroup.set(String(row._id), row);
+      }
+
+      for (const row of settlementAgg) {
+        settlementByGroup.set(String(row._id), row);
+      }
     }
 
-    const netBalancePaise =
-      expenseStats.paidByMePaise -
-      expenseStats.mySharePaise +
-      settlementStats.sentSettlementsPaise -
-      settlementStats.receivedSettlementsPaise;
+    const summary = {
+      groupCount: groups.length,
+      expenseCount: 0,
+      totalGroupSpendingPaise: 0,
+      paidByMePaise: 0,
+      mySharePaise: 0,
+      netBalancePaise: 0,
+      pendingPayments: 0,
+    };
 
-    const groupSummaries = groups.map((group) => ({
-      _id: group._id,
-      name: group.name,
-      description: group.description,
-      updatedAt: group.updatedAt,
-    }));
+    const groupSummaries = groups.map((group) => {
+      const idStr = String(group._id);
+      const exp = expenseByGroup.get(idStr) || {
+        expenseCount: 0,
+        totalGroupSpendingPaise: 0,
+        paidByMePaise: 0,
+        mySharePaise: 0,
+      };
+      const set = settlementByGroup.get(idStr) || {
+        pendingPayments: 0,
+        sentSettlementsPaise: 0,
+        receivedSettlementsPaise: 0,
+      };
+
+      const {
+        paidByMePaise: groupPaidByMePaise,
+        netBalancePaise: groupNetBalancePaise,
+      } = computeGroupFinancialStats(
+        exp.paidByMePaise,
+        exp.mySharePaise,
+        set.sentSettlementsPaise,
+        set.receivedSettlementsPaise
+      );
+
+      summary.expenseCount += exp.expenseCount;
+      summary.totalGroupSpendingPaise += exp.totalGroupSpendingPaise;
+      summary.paidByMePaise += groupPaidByMePaise;
+      summary.mySharePaise += exp.mySharePaise;
+      summary.netBalancePaise += groupNetBalancePaise;
+      summary.pendingPayments += set.pendingPayments;
+
+      return {
+        _id: group._id,
+        name: group.name,
+        description: group.description,
+        updatedAt: group.updatedAt,
+        expenseCount: exp.expenseCount,
+        totalGroupSpendingPaise: exp.totalGroupSpendingPaise,
+        paidByMePaise: groupPaidByMePaise,
+        mySharePaise: exp.mySharePaise,
+        netBalancePaise: groupNetBalancePaise,
+        pendingPayments: set.pendingPayments,
+      };
+    });
 
     const payload = {
-      summary: {
-        groupCount: groups.length,
-        expenseCount: expenseStats.expenseCount,
-        totalGroupSpendingPaise: expenseStats.totalGroupSpendingPaise,
-        paidByMePaise: expenseStats.paidByMePaise,
-        mySharePaise: expenseStats.mySharePaise,
-        netBalancePaise,
-        pendingPayments: settlementStats.pendingPayments,
-      },
+      summary,
       groups: groupSummaries,
       recentActivity: activityResult.activities,
       activityTotal: activityResult.pagination.total,

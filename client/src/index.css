@@ -309,7 +309,7 @@
   box-shadow: 0 5px 22px rgba(49, 58, 49, 0.025);
 }
 
-.app-main [class*="bg-white"] {
+.app-main [class*="bg-white"]:not([class*="bg-white/"]) {
   background-color: #fff !important;
 }
 
@@ -756,7 +756,7 @@
   .mobile-sidebar-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 40;
+    z-index: 50;
     display: block;
     background: rgba(24, 29, 25, 0.45);
     backdrop-filter: blur(2px);
@@ -777,7 +777,7 @@
   .app-sidebar {
     position: fixed;
     inset: 0 auto 0 0;
-    z-index: 50;
+    z-index: 60;
     display: flex;
     width: min(290px, 84vw);
     padding: 24px 18px 20px;
@@ -855,19 +855,21 @@
   }
 
   .app-main {
+    position: relative;
+    z-index: 1;
     margin-left: 0;
-    padding: 0 18px 38px;
+    padding: 0 16px 32px;
   }
 
   .mobile-topbar {
     position: sticky;
     top: 0;
-    z-index: 20;
+    z-index: 10;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin: 0 -18px 27px;
-    padding: 13px 18px;
+    margin: 0 -16px 18px;
+    padding: 12px 16px;
     border-bottom: 1px solid var(--line);
     background: rgba(245, 244, 239, 0.94);
     backdrop-filter: blur(12px);

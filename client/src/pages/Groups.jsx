@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Search, Users, ArrowRight } from "lucide-react";
+import { Plus, Search, Users, ArrowRight, X } from "lucide-react";
 
 import { getGroups, createGroup } from "../services/groupService";
 
@@ -108,31 +108,34 @@ function Groups() {
       </header>
 
       <main className="mx-auto max-w-6xl px-6 py-10">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold">Your Groups</h1>
-            <p className="mt-2 text-slate-500">
+        <div className="flex items-center justify-between gap-3 sm:flex-wrap sm:gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
+              Your Groups
+            </h1>
+            <p className="mt-1 text-xs text-slate-500 sm:mt-2 sm:text-base">
               Manage your shared expense groups.
             </p>
           </div>
 
           <button
             onClick={() => setShowForm(!showForm)}
-            className="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-700"
+            className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[#343a35] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#465c4e] active:scale-[0.98] sm:gap-2 sm:rounded-lg sm:bg-slate-900 sm:px-4 sm:py-3 sm:text-sm sm:font-medium sm:hover:bg-slate-700"
           >
-            <Plus size={18} />
-            Create group
+            <Plus size={16} className="sm:size-[18px]" />
+            <span className="sm:hidden">New group</span>
+            <span className="hidden sm:inline">Create group</span>
           </button>
         </div>
 
         {error && (
-          <p className="mt-6 rounded-lg bg-red-50 p-4 text-sm text-red-600">
+          <p className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-600 sm:mt-6 sm:rounded-lg">
             {error}
           </p>
         )}
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <div className="relative flex-1 min-w-[220px] max-w-md">
+        <div className="mt-4 sm:mt-6">
+          <div className="relative w-full sm:max-w-md">
             <Search
               size={16}
               className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
@@ -142,23 +145,23 @@ function Groups() {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search groups by name or description..."
-              className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-slate-500"
+              className="w-full rounded-xl border border-slate-200/90 bg-white py-2.5 pl-10 pr-9 text-sm outline-none focus:border-slate-500 sm:rounded-lg"
             />
+            {searchInput && (
+              <button
+                type="button"
+                aria-label="Clear group search"
+                onClick={() => {
+                  setSearchInput("");
+                  setAppliedSearch("");
+                  setPage(1);
+                }}
+                className="absolute right-2.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X size={14} />
+              </button>
+            )}
           </div>
-
-          {searchInput && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchInput("");
-                setAppliedSearch("");
-                setPage(1);
-              }}
-              className="rounded-lg border border-slate-200 bg-[#fbfbf8] px-3.5 py-2.5 text-sm font-medium text-[#2b312c] hover:bg-[#f1f3ee]"
-            >
-              Clear
-            </button>
-          )}
         </div>
 
         {showForm && (
@@ -226,31 +229,41 @@ function Groups() {
           </div>
         ) : (
           <>
-            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-5 grid gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
               {groups.map((group) => (
                 <Link
                   key={group._id}
                   to={`/groups/${group._id}`}
-                  className="rounded-xl border border-slate-200 bg-white p-6 transition hover:border-[#b7bfb2] hover:shadow-sm"
+                  className="flex items-center gap-3.5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(30,36,31,0.04)] transition active:scale-[0.99] hover:border-[#b7bfb2] hover:shadow-sm sm:block sm:rounded-xl sm:p-6 sm:shadow-none"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="rounded-lg bg-[#edf2eb] p-3 text-[#455e4c]">
-                      <Users size={21} />
+                  <div className="flex shrink-0 items-center justify-between sm:w-full">
+                    <div className="rounded-xl bg-[#edf2eb] p-2.5 text-[#455e4c] sm:rounded-lg sm:p-3">
+                      <Users size={20} className="sm:size-[21px]" />
                     </div>
-                    <ArrowRight size={18} className="text-[#5e655d]" />
+                    <ArrowRight
+                      size={18}
+                      className="hidden text-[#5e655d] sm:block"
+                    />
                   </div>
 
-                  <h3 className="mt-5 text-lg font-semibold text-slate-900">
-                    {group.name}
-                  </h3>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-base font-semibold text-slate-900 sm:mt-5 sm:text-lg">
+                      {group.name}
+                    </h3>
 
-                  <p className="mt-2 line-clamp-2 text-sm text-slate-500">
-                    {group.description || "No description added"}
-                  </p>
+                    <p className="mt-0.5 line-clamp-1 text-xs text-slate-500 sm:mt-2 sm:line-clamp-2 sm:text-sm">
+                      {group.description || "No description added"}
+                    </p>
 
-                  <p className="mt-5 text-sm font-medium text-[#455e4c]">
-                    {group.members.length} members
-                  </p>
+                    <span className="mt-2 inline-flex items-center rounded-full bg-[#f3f5f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#455e4c] sm:mt-5 sm:bg-transparent sm:p-0 sm:text-sm sm:font-medium">
+                      {group.members.length}{" "}
+                      {group.members.length === 1 ? "member" : "members"}
+                    </span>
+                  </div>
+
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#f6f7f3] text-[#4e564f] sm:hidden">
+                    <ArrowRight size={15} />
+                  </span>
                 </Link>
               ))}
             </div>
