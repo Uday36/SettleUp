@@ -86,7 +86,7 @@ function Dashboard() {
               Welcome, {user?.name}
             </h1>
             <p className="mt-2 text-sm text-slate-500">
-              Keep track of your groups, expenses and payments.
+            
             </p>
           </div>
 
@@ -226,9 +226,6 @@ function Dashboard() {
                   <h2 className="text-xl font-semibold text-slate-900">
                     Recent activity
                   </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Your latest expenses, settlements, and group updates.
-                  </p>
                 </div>
 
                 <div className="flex items-center gap-4">
