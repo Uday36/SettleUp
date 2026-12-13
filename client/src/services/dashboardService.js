@@ -8,7 +8,10 @@ export const getDashboardSummary = async (params = {}) => {
   return response.data.data;
 };
 
-export const dismissDashboardActivity = async (payload) => {
-  const response = await api.post("/api/dashboard/activity/dismiss", payload);
-  return response.data;
+export const getActivities = async (params = {}) => {
+  const response = await api.get("/api/dashboard/activity", {
+    params,
+  });
+
+  return response.data.data;
 };

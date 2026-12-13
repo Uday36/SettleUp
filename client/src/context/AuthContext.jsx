@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import api from "../services/api";
 
 const AuthContext = createContext(null);
@@ -30,7 +37,7 @@ export const AuthProvider = ({ children }) => {
     checkUser();
   }, []);
 
-  const login = async (email, password) => {
+  const login = useCallback(async (email, password) => {
     const response = await api.post("/api/auth/login", {
       email,
       password,
@@ -40,9 +47,9 @@ export const AuthProvider = ({ children }) => {
     setUser(response.data.user);
 
     return response.data;
-  };
+  }, []);
 
-  const register = async (name, email, password) => {
+  const register = useCallback(async (name, email, password) => {
     const response = await api.post("/api/auth/register", {
       name,
       email,
@@ -53,25 +60,26 @@ export const AuthProvider = ({ children }) => {
     setUser(response.data.user);
 
     return response.data;
-  };
+  }, []);
 
-  const updateUser = (nextUser) => {
+  const updateUser = useCallback((nextUser) => {
     setUser((current) =>
       typeof nextUser === "function" ? nextUser(current) : nextUser
     );
-  };
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem("token");
     setUser(null);
-  };
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, loading, login, register, updateUser, logout }),
+    [user, loading, login, register, updateUser, logout]
+  );
 
   return (
-    <AuthContext.Provider
-      value={{ user, loading, login, register, updateUser, logout }}
-    >
-      {children}
-    </AuthContext.Provider>
+    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
   );
 };
 

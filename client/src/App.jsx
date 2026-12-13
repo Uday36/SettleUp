@@ -7,6 +7,7 @@ import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 import Groups from "./pages/Groups";
 import GroupDetails from "./pages/GroupDetails";
+import Activity from "./pages/Activity";
 import Profile from "./pages/Profile";
 
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -41,6 +42,7 @@ useFullscreen();
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/groups" element={<Groups />} />
           <Route path="/groups/:id" element={<GroupDetails />} />
+          <Route path="/activity" element={<Activity />} />
           <Route path="/profile" element={<Profile />} />
         </Route>
       </Route>

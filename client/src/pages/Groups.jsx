@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Search, Users, ArrowRight } from "lucide-react";
 
@@ -27,15 +27,23 @@ function Groups() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const searchMountedRef = useRef(false);
 
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (!searchMountedRef.current) {
+      searchMountedRef.current = true;
+      return;
+    }
+    if (trimmed === appliedSearch) return;
+
     const timer = setTimeout(() => {
-      setAppliedSearch(searchInput.trim());
+      setAppliedSearch(trimmed);
       setPage(1);
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, appliedSearch]);
 
   const loadGroups = useCallback(async () => {
     try {

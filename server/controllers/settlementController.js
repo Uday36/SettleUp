@@ -2,7 +2,12 @@ const mongoose = require("mongoose");
 const Group = require("../models/Group");
 const Settlement = require("../models/Settlement");
 const { getGroupFinancials } = require("../services/balanceService");
-const { invalidateGroupCache } = require("../config/redis");
+const {
+  invalidateGroupCache,
+  invalidateGroupAndMembersCache,
+  invalidateUsersCache,
+} = require("../config/redis");
+const { recordSettlementActivity } = require("../services/activityService");
 
 const getId = (value) => String(value?._id || value);
 
@@ -67,7 +72,8 @@ const getGroupSettlements = async (req, res) => {
       .populate("from", "name email avatarUrl")
       .populate("to", "name email avatarUrl")
       .populate("createdBy", "name email avatarUrl")
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     if (hasPagination) {
       const [settlements, total] = await Promise.all([
@@ -235,7 +241,8 @@ const createSettlement = async (req, res) => {
       createdBy: fromId,
     });
 
-    await invalidateGroupCache(result.group._id);
+    await recordSettlementActivity(settlement, result.group);
+    await invalidateGroupAndMembersCache(result.group);
 
     const populatedSettlement = await Settlement.findById(
       settlement._id
@@ -335,7 +342,8 @@ const confirmSettlement = async (req, res) => {
       });
     }
 
-    await invalidateGroupCache(settlement.group);
+    await recordSettlementActivity(confirmedSettlement, group);
+    await invalidateGroupAndMembersCache(group);
 
     const updatedSettlement = await Settlement.findById(
       confirmedSettlement._id
@@ -393,7 +401,15 @@ const cancelSettlement = async (req, res) => {
 
     settlement.status = "cancelled";
     await settlement.save();
-    await invalidateGroupCache(settlement.group);
+    await recordSettlementActivity(settlement, null);
+    await Promise.all([
+      invalidateGroupCache(settlement.group),
+      invalidateUsersCache([
+        getId(settlement.from),
+        getId(settlement.to),
+        getId(settlement.createdBy),
+      ]),
+    ]);
 
     return res.status(200).json({
       success: true,

@@ -1,9 +1,24 @@
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
+const Group = require("../models/Group");
 const {
   uploadAvatarBuffer,
   deleteCloudinaryAsset,
 } = require("../config/cloudinary");
+const {
+  invalidateUsersCache,
+  invalidateGroupAndMembersCache,
+} = require("../config/redis");
+
+const invalidateUserAndSharedGroups = async (userId) => {
+  await invalidateUsersCache([userId]);
+  const groups = await Group.find({ "members.user": userId })
+    .select("members.user")
+    .lean();
+  if (groups.length > 0) {
+    await Promise.all(groups.map((group) => invalidateGroupAndMembersCache(group)));
+  }
+};
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -132,6 +147,7 @@ const updateProfile = async (req, res) => {
     user.name = name.trim();
     user.email = normalizedEmail;
     await user.save();
+    await invalidateUserAndSharedGroups(user._id);
 
     return res.status(200).json({
       success: true,
@@ -189,6 +205,7 @@ const uploadAvatar = async (req, res) => {
     if (previousPublicId && previousPublicId !== uploadResult.public_id) {
       await deleteCloudinaryAsset(previousPublicId);
     }
+    await invalidateUserAndSharedGroups(user._id);
 
     return res.status(200).json({
       success: true,
@@ -223,6 +240,7 @@ const deleteAvatar = async (req, res) => {
     if (previousPublicId) {
       await deleteCloudinaryAsset(previousPublicId);
     }
+    await invalidateUserAndSharedGroups(user._id);
 
     return res.status(200).json({
       success: true,

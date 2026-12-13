@@ -4,7 +4,20 @@ const Group = require("../models/Group");
 const User = require("../models/User");
 const Expense = require("../models/Expense");
 const Settlement = require("../models/Settlement");
-const { invalidateGroupCache } = require("../config/redis");
+const {
+  getUserGroupsCacheKey,
+  getUserCacheVersion,
+  getCache,
+  setCache,
+  invalidateUsersCache,
+  invalidateGroupAndMembersCache,
+} = require("../config/redis");
+const {
+  recordGroupCreatedActivity,
+  recordMemberJoinedActivity,
+  updateGroupNameOnActivities,
+  deleteGroupActivities,
+} = require("../services/activityService");
 
 const escapeRegex = (value) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -32,10 +45,26 @@ const getGroups = async (req, res) => {
       Math.max(1, Number.parseInt(req.query.limit, 10) || 10)
     );
 
+    const userIdStr = String(req.user._id);
+    const cacheVersion = await getUserCacheVersion(userIdStr);
+    const querySuffix = hasPagination
+      ? `p${page}:l${limit}:s${search}`
+      : `all:s${search}`;
+    const cacheKey = cacheVersion
+      ? getUserGroupsCacheKey(userIdStr, cacheVersion, querySuffix)
+      : null;
+
+    if (cacheKey) {
+      const cached = await getCache(cacheKey);
+      if (cached) {
+        return res.status(200).json(cached);
+      }
+    }
+
     const baseQuery = Group.find(query)
-      .populate("createdBy", "name email avatarUrl")
-      .populate("members.user", "name email avatarUrl")
-      .sort({ updatedAt: -1 });
+      .select("name description createdBy members.user updatedAt")
+      .sort({ updatedAt: -1 })
+      .lean();
 
     if (hasPagination) {
       const [groups, total] = await Promise.all([
@@ -44,7 +73,7 @@ const getGroups = async (req, res) => {
       ]);
       const totalPages = Math.max(1, Math.ceil(total / limit));
 
-      return res.status(200).json({
+      const responsePayload = {
         groups,
         pagination: {
           page,
@@ -53,11 +82,23 @@ const getGroups = async (req, res) => {
           totalPages,
           hasMore: page < totalPages,
         },
-      });
+      };
+
+      if (cacheKey) {
+        await setCache(cacheKey, responsePayload, 60);
+      }
+
+      return res.status(200).json(responsePayload);
     }
 
     const groups = await baseQuery;
-    return res.status(200).json({ groups });
+    const responsePayload = { groups };
+
+    if (cacheKey) {
+      await setCache(cacheKey, responsePayload, 60);
+    }
+
+    return res.status(200).json(responsePayload);
   } catch (error) {
     console.error("Get Groups Error:", error);
 
@@ -94,6 +135,9 @@ const createGroup = async (req, res) => {
         },
       ],
     });
+
+    await recordGroupCreatedActivity(group);
+    await invalidateUsersCache([req.user._id]);
 
     return res.status(201).json({
       message: "Group created successfully",
@@ -188,6 +232,8 @@ const updateGroup = async (req, res) => {
     group.description = description?.trim() || "";
 
     await group.save();
+    await updateGroupNameOnActivities(group._id, group.name);
+    await invalidateGroupAndMembersCache(group);
 
     return res.status(200).json({
       message: "Group updated successfully",
@@ -235,8 +281,9 @@ const deleteGroup = async (req, res) => {
     }
 
     await Settlement.deleteMany({ group: group._id });
+    await deleteGroupActivities(group._id);
     await group.deleteOne();
-    await invalidateGroupCache(group._id);
+    await invalidateGroupAndMembersCache(group);
 
     return res.status(200).json({
       message: "Group deleted successfully",
@@ -306,7 +353,8 @@ const addMember = async (req, res) => {
     });
 
     await group.save();
-    await invalidateGroupCache(group._id);
+    await recordMemberJoinedActivity(group, user._id);
+    await invalidateGroupAndMembersCache(group);
 
     await group.populate("members.user", "name email avatarUrl");
 
@@ -397,10 +445,12 @@ const removeMember = async (req, res) => {
       });
     }
 
+    const removedMemberId = group.members[memberIndex].user;
     group.members.splice(memberIndex, 1);
 
     await group.save();
-    await invalidateGroupCache(group._id);
+    await invalidateGroupAndMembersCache(group);
+    await invalidateUsersCache([removedMemberId]);
 
     return res.status(200).json({
       message: "Member removed successfully",

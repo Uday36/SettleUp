@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import UserAvatar from "./UserAvatar";
@@ -69,14 +69,23 @@ const ExpenseManager = ({ group, onExpensesChanged }) => {
     values: {},
   }));
 
+  const searchMountedRef = useRef(false);
+
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (!searchMountedRef.current) {
+      searchMountedRef.current = true;
+      return;
+    }
+    if (trimmed === appliedSearch) return;
+
     const timer = setTimeout(() => {
-      setAppliedSearch(searchInput.trim());
+      setAppliedSearch(trimmed);
       setPage(1);
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, appliedSearch]);
 
   const loadExpenses = useCallback(async () => {
     try {

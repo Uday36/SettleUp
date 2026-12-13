@@ -11,6 +11,8 @@ const User = require("../models/User");
 const Group = require("../models/Group");
 const Expense = require("../models/Expense");
 const Settlement = require("../models/Settlement");
+const Activity = require("../models/Activity");
+const { cleanupExpiredActivities } = require("../services/activityService");
 const { setCacheClient, closeRedis } = require("../config/redis");
 
 let server;
@@ -88,6 +90,7 @@ describe("SettleUp API & Financial Workflows", () => {
       await Group.deleteMany({ _id: { $in: createdGroupIds } });
     }
     if (createdUserIds.length > 0) {
+      await Activity.deleteMany({ user: { $in: createdUserIds } });
       await User.deleteMany({ _id: { $in: createdUserIds } });
     }
     if (server) {
@@ -243,7 +246,48 @@ describe("SettleUp API & Financial Workflows", () => {
     assert.equal(hitRes.data.cached, true);
     assert.equal(hitRes.data.data.summary.totalExpensePaise, 25000);
 
-    // Creating an expense must invalidate the cached group balance
+    // Verify Dashboard summary caching, aggregation accuracy, and invalidation
+    const dashMiss = await apiCall("GET", "/dashboard/summary", alice.token);
+    assert.equal(dashMiss.status, 200);
+    assert.equal(dashMiss.data.cached, false);
+    assert.equal(dashMiss.data.data.summary.totalGroupSpendingPaise, 25000);
+    assert.equal(dashMiss.data.data.summary.netBalancePaise, -334);
+
+    const dashHit = await apiCall("GET", "/dashboard/summary", alice.token);
+    assert.equal(dashHit.status, 200);
+    assert.equal(dashHit.data.cached, true);
+
+    // Updating a member's profile must invalidate shared group and co-member dashboard caches
+    const bobBalBefore = await apiCall("GET", `/groups/${groupId}/balances`, bob.token);
+    assert.equal(bobBalBefore.status, 200);
+    const bobDashBefore = await apiCall("GET", "/dashboard/summary", bob.token);
+    assert.equal(bobDashBefore.status, 200);
+
+    const renameRes = await apiCall("PUT", "/users/profile", alice.token, {
+      name: "Alice Renamed",
+      email: alice.email,
+    });
+    assert.equal(renameRes.status, 200);
+
+    const bobBalAfter = await apiCall("GET", `/groups/${groupId}/balances`, bob.token);
+    assert.equal(bobBalAfter.status, 200);
+    assert.equal(bobBalAfter.data.cached, false);
+    assert.equal(
+      bobBalAfter.data.data.members.find((m) => m.userId === alice.id).name,
+      "Alice Renamed"
+    );
+
+    const bobDashAfter = await apiCall("GET", "/dashboard/summary", bob.token);
+    assert.equal(bobDashAfter.status, 200);
+    assert.equal(bobDashAfter.data.cached, false);
+
+    // Restore original Alice name
+    await apiCall("PUT", "/users/profile", alice.token, {
+      name: "Alice",
+      email: alice.email,
+    });
+
+    // Creating an expense must invalidate both group balance and member dashboard caches
     const cacheBustExp = await apiCall(
       "POST",
       `/groups/${groupId}/expenses`,
@@ -270,6 +314,11 @@ describe("SettleUp API & Financial Workflows", () => {
     assert.equal(afterMutationRes.status, 200);
     assert.equal(afterMutationRes.data.cached, false);
     assert.equal(afterMutationRes.data.data.summary.totalExpensePaise, 26500);
+
+    const dashAfterExp = await apiCall("GET", "/dashboard/summary", alice.token);
+    assert.equal(dashAfterExp.status, 200);
+    assert.equal(dashAfterExp.data.cached, false);
+    assert.equal(dashAfterExp.data.data.summary.totalGroupSpendingPaise, 26500);
 
     // Clean up temporary Coffee expense
     const delCoffee = await apiCall(
@@ -428,5 +477,94 @@ describe("SettleUp API & Financial Workflows", () => {
     assert.equal(delGroupRes.status, 200);
     const remainingSettlements = await Settlement.countDocuments({ group: groupId });
     assert.equal(remainingSettlements, 0);
+  });
+
+  it("enforces 90-day activity retention, automatic cleanup without touching financial records, Overview limit 5, and Activity pagination (20/page)", async () => {
+    // Confirm MongoDB TTL index is configured for 90 days (7776000s)
+    const ttlIndexes = Activity.schema.indexes().filter(
+      ([fields, opts]) => fields.createdAt === 1 && opts?.expireAfterSeconds === 90 * 24 * 60 * 60
+    );
+    assert.equal(ttlIndexes.length, 1);
+
+    // Dismiss endpoint must not exist
+    const dismissRes = await apiCall(
+      "POST",
+      "/dashboard/activity/dismiss",
+      alice.token,
+      { all: true }
+    );
+    assert.equal(dismissRes.status, 404);
+
+    // Create a fresh group with 24 expenses (total >= 25 activities including group_created)
+    const gRes = await apiCall("POST", "/groups", alice.token, {
+      name: `Activity Group ${Date.now()}`,
+    });
+    assert.equal(gRes.status, 201);
+    const actGroupId = String(gRes.data.group._id);
+    createdGroupIds.push(actGroupId);
+
+    const createdExpenseIds = [];
+    for (let i = 1; i <= 24; i += 1) {
+      const eRes = await apiCall(
+        "POST",
+        `/groups/${actGroupId}/expenses`,
+        alice.token,
+        {
+          title: `ActItem ${i}`,
+          amountPaise: 1000,
+          paidBy: alice.id,
+          splitType: "equal",
+          participants: [{ user: alice.id }],
+        }
+      );
+      assert.equal(eRes.status, 201);
+      createdExpenseIds.push(eRes.data.expense._id);
+    }
+
+    // Overview returns latest 5 activities
+    const dashRes = await apiCall("GET", "/dashboard/summary", alice.token);
+    assert.equal(dashRes.status, 200);
+    assert.equal(dashRes.data.data.recentActivity.length, 5);
+
+    // Activity page returns 20 per page with server-side pagination
+    const page1 = await apiCall("GET", "/dashboard/activity?page=1&limit=20", alice.token);
+    assert.equal(page1.status, 200);
+    assert.equal(page1.data.data.activities.length, 20);
+    assert.equal(page1.data.data.pagination.hasMore, true);
+    assert.ok(page1.data.data.pagination.total >= 25);
+
+    const page2 = await apiCall("GET", "/dashboard/activity?page=2&limit=20", alice.token);
+    assert.equal(page2.status, 200);
+    assert.ok(page2.data.data.activities.length >= 5);
+    assert.equal(page2.data.data.pagination.hasMore, false);
+
+    // Backdate one expense and its activity record to 95 days ago (>90 days)
+    const oldDate = new Date(Date.now() - 95 * 24 * 60 * 60 * 1000);
+    const agedExpenseId = createdExpenseIds[0];
+    await Expense.updateOne({ _id: agedExpenseId }, { $set: { createdAt: oldDate } });
+    await Activity.updateOne(
+      { user: alice.id, sourceKey: `expense-${agedExpenseId}` },
+      { $set: { createdAt: oldDate } }
+    );
+
+    // Expired activity (>90 days) must NOT be returned even before cleanup runs
+    const pageAfterAge = await apiCall("GET", "/dashboard/activity?page=1&limit=50", alice.token);
+    assert.equal(
+      pageAfterAge.data.data.activities.some((a) => a.title === "ActItem 1"),
+      false
+    );
+
+    // Automatic cleanup deletes expired Activity entry but preserves original Expense record
+    const deletedCount = await cleanupExpiredActivities();
+    assert.ok(deletedCount >= 1);
+
+    const expiredActivityExists = await Activity.exists({
+      user: alice.id,
+      sourceKey: `expense-${agedExpenseId}`,
+    });
+    assert.equal(expiredActivityExists, null);
+
+    const originalExpenseStillExists = await Expense.exists({ _id: agedExpenseId });
+    assert.ok(originalExpenseStillExists);
   });
 });

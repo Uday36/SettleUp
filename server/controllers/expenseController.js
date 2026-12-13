@@ -4,7 +4,11 @@ const Expense = require("../models/Expense");
 const Group = require("../models/Group");
 const { calculateSplits } = require("../services/expenseService");
 const { reconcilePendingSettlements } = require("../services/balanceService");
-const { invalidateGroupCache } = require("../config/redis");
+const { invalidateGroupAndMembersCache } = require("../config/redis");
+const {
+  recordExpenseActivity,
+  deleteExpenseActivity,
+} = require("../services/activityService");
 
 const isMember = (group, userId) =>
   group.members.some((member) =>
@@ -87,7 +91,7 @@ const getExpenses = async (req, res) => {
             .sort({ createdAt: -1 })
             .skip((page - 1) * limit)
             .limit(limit)
-        ),
+        ).lean(),
         Expense.countDocuments(query),
       ]);
       const totalPages = Math.max(1, Math.ceil(total / limit));
@@ -107,7 +111,7 @@ const getExpenses = async (req, res) => {
 
     const expenses = await populateExpense(
       Expense.find(query).sort({ createdAt: -1 })
-    );
+    ).lean();
 
     return res.status(200).json({
       success: true,
@@ -184,7 +188,8 @@ const createExpense = async (req, res) => {
     });
 
     await reconcilePendingSettlements(group);
-    await invalidateGroupCache(group._id);
+    await recordExpenseActivity(expense, group);
+    await invalidateGroupAndMembersCache(group);
 
     const populatedExpense = await populateExpense(
       Expense.findById(expense._id)
@@ -278,7 +283,8 @@ const updateExpense = async (req, res) => {
 
     await expense.save();
     await reconcilePendingSettlements(group);
-    await invalidateGroupCache(group._id);
+    await recordExpenseActivity(expense, group);
+    await invalidateGroupAndMembersCache(group);
 
     const updatedExpense = await populateExpense(
       Expense.findById(expense._id)
@@ -324,7 +330,8 @@ const deleteExpense = async (req, res) => {
 
     await expense.deleteOne();
     await reconcilePendingSettlements(group);
-    await invalidateGroupCache(group._id);
+    await deleteExpenseActivity(expense._id);
+    await invalidateGroupAndMembersCache(group);
 
     return res.status(200).json({
       success: true,

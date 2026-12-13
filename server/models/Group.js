@@ -42,6 +42,6 @@ const groupSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-groupSchema.index({ "members.user": 1 });
+groupSchema.index({ "members.user": 1, updatedAt: -1 });
 
 module.exports = mongoose.model("Group", groupSchema);

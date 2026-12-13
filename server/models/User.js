@@ -40,6 +40,11 @@ const userSchema = new mongoose.Schema(
       default: null,
       select: false,
     },
+    activityBackfilled: {
+      type: Boolean,
+      default: false,
+      select: false,
+    },
   },
   { timestamps: true }
 );

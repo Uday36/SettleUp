@@ -1,5 +1,6 @@
 const Expense = require("../models/Expense");
 const Settlement = require("../models/Settlement");
+const Activity = require("../models/Activity");
 
 const getId = (value) => {
   if (!value) return null;
@@ -13,7 +14,8 @@ const getGroupFinancials = async (group) => {
     Expense.find({ group: groupId })
       .populate("paidBy", "name email avatarUrl")
       .populate("participants.user", "name email avatarUrl")
-      .sort({ createdAt: -1 }),
+      .sort({ createdAt: -1 })
+      .lean(),
 
     Settlement.find({
       group: groupId,
@@ -21,7 +23,8 @@ const getGroupFinancials = async (group) => {
     })
       .populate("from", "name email avatarUrl")
       .populate("to", "name email avatarUrl")
-      .sort({ createdAt: -1 }),
+      .sort({ createdAt: -1 })
+      .lean(),
   ]);
 
   const members = group.members.map((member) => {
@@ -272,6 +275,10 @@ const reconcilePendingSettlements = async (group) => {
   if (staleIds.length > 0) {
     await Settlement.updateMany(
       { _id: { $in: staleIds }, status: "pending" },
+      { $set: { status: "cancelled" } }
+    );
+    await Activity.updateMany(
+      { sourceKey: { $in: staleIds.map((id) => `settlement-${id}`) } },
       { $set: { status: "cancelled" } }
     );
   }

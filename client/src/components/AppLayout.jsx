@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import {
   Camera,
+  History,
   LayoutDashboard,
   LogOut,
   Sparkles,
@@ -92,6 +93,16 @@ function AppLayout() {
           >
             <Users size={18} />
             <span>My groups</span>
+          </NavLink>
+
+          <NavLink
+            to="/activity"
+            className={({ isActive }) =>
+              `app-nav-link${isActive ? " active" : ""}`
+            }
+          >
+            <History size={18} />
+            <span>Activity</span>
           </NavLink>
 
           <NavLink

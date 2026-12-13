@@ -64,5 +64,7 @@ const expenseSchema = new mongoose.Schema(
 );
 
 expenseSchema.index({ group: 1, createdAt: -1 });
+expenseSchema.index({ group: 1, splitType: 1, createdAt: -1 });
+expenseSchema.index({ group: 1, paidBy: 1, createdAt: -1 });
 
 module.exports = mongoose.model("Expense", expenseSchema);
