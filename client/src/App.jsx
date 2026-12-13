@@ -12,10 +12,11 @@ import Profile from "./pages/Profile";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AppLayout from "./components/AppLayout";
 import { useAuth } from "./context/AuthContext";
+import useFullscreen from "./hooks/useFullscreen";
 
 function App() {
   const { user } = useAuth();
-
+useFullscreen();
   return (
     <Routes>
       {/* Public routes */}
