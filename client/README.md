@@ -169,7 +169,7 @@ The application will be available at:
 | Service | URL |
 |---|---|
 | Frontend | http://localhost:5173 |
-| Backend | http://localhost:5001 |
+| Backend | http://localhost:5000 |
 | MongoDB | mongodb://localhost:27017 |
 
 The MongoDB data is stored in a Docker volume named `settleup_mongodb_data`.
