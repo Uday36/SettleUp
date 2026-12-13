@@ -1,57 +1,70 @@
-# SettleUp – Smart Expense & Group Settlement Platform
+# SettleUp
 
-SettleUp is a MERN stack web application that helps individuals and groups manage shared expenses, track payments, calculate balances, and settle outstanding amounts.
+SettleUp is a group expense management application that helps people track shared expenses and settle balances. Users can create groups, add members, record expenses, choose how costs are split, and see who owes whom.
+
+## Live Demo
+
+- **Frontend:** https://settle-up-opal-psi.vercel.app
+- **Backend:** https://settleup-fgpn.onrender.com
 
 ## Features
 
-- **Authentication & Profile:** User registration, JWT login, profile editing, password updates, and Cloudinary avatar uploads.
-- **Group Management:** Create groups, update group details, and manage members with financial-history protection.
-- **Expense Management:** Add, edit, and delete group expenses with **Recent expenses** (latest 5 + **View All**).
-- **Flexible Expense Splitting:** Equal (with deterministic paise rounding), exact amount, and percentage-based splits.
-- **Automatic Balance Calculation:** Calculate individual contributions, net balances (**You Pay** / **You Receive**), and suggested settlements, with interactive breakdown modals on all summary cards.
-- **Settlement Management:** Create, confirm, and cancel settlements, automatic pending reconciliation on expense changes, and incremental **Settlement history** pagination (latest 3 + **View More** / **View Less**).
-- **Dashboard:** View overall balances, pending payment requests, groups, and dismissible personal **Recent activity**.
-- **Search, Filtering & Pagination:** Backend query support (`search`, `splitType`, `status`, `page`, `limit`) on groups, expenses, and settlements.
-- **Security:** `bcryptjs` password hashing, JWT route protection, `ObjectId` & payload validation, Helmet headers, and authentication rate limiting.
+- User registration and login
+- Create and manage expense groups
+- Add members to groups
+- Add, edit, and delete expenses
+- Record who paid for an expense
+- Split expenses equally, by exact amounts, or by percentage
+- Track individual and group balances
+- Record and view settlements
+- View expense summaries
+- Search and pagination
+- Protected API routes and input validation
 
-## Technology Stack
+## Tech Stack
 
-### Frontend
-- React.js
+**Frontend**
+- React
 - Vite
-- JavaScript (ES6+)
+- JavaScript
 - Tailwind CSS
 - React Router
 - Axios
 - Lucide React
 
-### Backend
+**Backend**
 - Node.js
 - Express.js
 - MongoDB
 - Mongoose
 - JWT Authentication
 - bcryptjs
-- Cloudinary (profile avatar uploads)
-- Multer (multipart image handling)
+- Redis
+- Cloudinary
+- Multer
 - Helmet
-- Express Rate Limit
+- express-rate-limit
+
+**Development**
+- Docker
+- Docker Compose
+- Git and GitHub
 
 ## Project Structure
 
-```text
 SettleUp/
 │
 ├── client/
+│   ├── public/
 │   ├── src/
 │   │   ├── components/
-│   │   ├── context/
 │   │   ├── pages/
+│   │   ├── hooks/
+│   │   ├── context/
 │   │   ├── services/
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── package.json
-│   └── README.md
+│   │   └── ...
+│   ├── Dockerfile
+│   └── package.json
 │
 ├── server/
 │   ├── config/
@@ -59,73 +72,56 @@ SettleUp/
 │   ├── middleware/
 │   ├── models/
 │   ├── routes/
-│   ├── services/
-│   ├── tests/
-│   ├── app.js
-│   ├── server.js
-│   ├── package.json
-│   └── .env.example
+│   ├── utils/
+│   ├── Dockerfile
+│   └── package.json
 │
-└── .gitignore
-```
+├── docker-compose.yml
+├── .gitignore
+└── README.md
 
-## Prerequisites
 
-Make sure you have installed:
+## Getting Started
+
+### Prerequisites
 
 - Node.js
+- MongoDB
 - npm
-- MongoDB (local installation or MongoDB Atlas)
-- Git
 
-## Installation & Setup
-
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/Uday36/SettleUp.git
 cd SettleUp
 ```
 
-### 2. Backend Setup
+### 2. Install Dependencies
 
-```bash
-cd server
-npm install
-```
-
-Create a `.env` file inside the `server` directory (see `server/.env.example`):
-
-```env
-PORT=5000
-NODE_ENV=development
-CLIENT_URL=http://localhost:5173
-MONGODB_URI=mongodb://127.0.0.1:27017/settleup
-REDIS_URL=redis://127.0.0.1:6379
-JWT_SECRET=replace_with_a_long_random_secret
-JWT_EXPIRES_IN=7d
-CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
-CLOUDINARY_API_KEY=your_cloudinary_api_key
-CLOUDINARY_API_SECRET=your_cloudinary_api_secret
-```
-
-Start the backend:
-
-```bash
-npm run dev
-```
-
-The backend will run at:
-
-`http://localhost:5000`
-
-### 3. Frontend Setup
-
-Open another terminal:
+Install frontend dependencies:
 
 ```bash
 cd client
 npm install
+```
+
+Install backend dependencies:
+
+```bash
+cd ../server
+npm install
+```
+
+### 3. Environment Variables
+
+Create a `.env` file inside the `server` directory:
+
+```env
+PORT=5000
+NODE_ENV=development
+MONGODB_URI=mongodb://127.0.0.1:27017/settleup
+JWT_SECRET=your_jwt_secret
+CLIENT_URL=http://localhost:5173
 ```
 
 Create a `.env` file inside the `client` directory:
@@ -134,68 +130,107 @@ Create a `.env` file inside the `client` directory:
 VITE_API_URL=http://localhost:5000
 ```
 
-Start the frontend:
+Use the API URL format expected by the Axios configuration in the project.
+
+### 4. Run the Application
+
+Start the backend:
 
 ```bash
+cd server
 npm run dev
 ```
 
-The frontend will run at:
+Start the frontend in another terminal:
 
-`http://localhost:5173`
+```bash
+cd client
+npm run dev
+```
 
-## Application Workflow
+Open:
+
+```text
+http://localhost:5173
+```
+
+## Run with Docker
+
+Docker Compose can start the frontend, backend, and MongoDB together.
+
+Make sure Docker Desktop is running, then execute this command from the project root:
+
+```bash
+docker compose up -d --build
+```
+
+The application will be available at:
+
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:5173 |
+| Backend | http://localhost:5001 |
+| MongoDB | mongodb://localhost:27017 |
+
+The MongoDB data is stored in a Docker volume named `settleup_mongodb_data`.
+
+### Useful Docker Commands
+
+Check running containers:
+
+```bash
+docker compose ps
+```
+
+View logs:
+
+```bash
+docker compose logs -f
+```
+
+Stop the containers:
+
+```bash
+docker compose down
+```
+
+Start the containers again:
+
+```bash
+docker compose up -d
+```
+
+Rebuild and start:
+
+```bash
+docker compose up -d --build
+```
+
+To remove the containers and the stored MongoDB volume:
+
+```bash
+docker compose down -v
+```
+
+## How It Works
 
 1. Register or log in to your account.
-2. Create a group.
-3. Add registered users as group members.
-4. Add expenses and select who paid.
-5. Choose participants and an expense-splitting method.
-6. View automatically calculated balances.
-7. Create settlements to record payments.
-8. Confirm or cancel settlements.
-9. Track financial summaries from the dashboard.
+2. Create a group and add its members.
+3. Add an expense and select the person who paid.
+4. Choose the members involved in the expense.
+5. Select an equal, exact amount, or percentage split.
+6. View updated balances to see who owes money.
+7. Record settlements when members pay each other.
 
-## Expense Splitting Methods
+## Expense Splitting
 
-- **Equal Split:** Divides the expense equally among selected participants.
-- **Exact Split:** Allows users to specify each participant's exact share.
-- **Percentage Split:** Divides the expense according to specified percentages.
+SettleUp supports three ways to divide an expense:
 
-## Security
+- **Equal Split:** Divides the expense equally among selected members.
+- **Exact Split:** Allows each member's share to be entered manually.
+- **Percentage Split:** Divides the expense using percentage values.
 
-- Passwords are hashed using bcryptjs.
-- JWT-based authentication protects private API routes.
-- Helmet provides HTTP security headers.
-- Rate limiting helps protect authentication endpoints.
-- Environment variables are used for sensitive configuration.
-- Group membership and permissions are checked for protected operations.
-
-## Available Scripts
-
-### Frontend
-
-| Command | Description |
-|---|---|
-| `npm run dev` | Start development server |
-| `npm run build` | Create production build |
-| `npm run preview` | Preview production build |
-| `npm run lint` | Run ESLint |
-
-### Backend
-
-| Command | Description |
-|---|---|
-| `npm run dev` | Start backend with Nodemon |
-| `npm start` | Start backend normally |
-| `npm test` | Run backend unit and API workflow tests (`node --test tests/*.test.js`) |
-
-## Future Improvements
-
-- Redis caching
-- Docker and Docker Compose
-- Advanced analytics and visualizations
-- Enhanced reporting and export options
+Balances are updated when expenses or settlements are changed.
 
 ## Author
 
@@ -203,7 +238,3 @@ The frontend will run at:
 
 - GitHub: https://github.com/Uday36
 - LinkedIn: https://linkedin.com/in/udaysahuu
-
----
-
-Developed as part of the MERN Stack Practical Technical Assessment.

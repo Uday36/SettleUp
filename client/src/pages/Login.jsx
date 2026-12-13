@@ -1,15 +1,28 @@
 
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Wallet } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Wallet } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const from = location.state?.from
+    ? `${location.state.from.pathname}${location.state.from.search || ""}`
+    : "/dashboard";
+
+  const handleBack = () => {
+    if (window.history.state?.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate("/", { replace: true });
+    }
+  };
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -22,7 +35,7 @@ function Login() {
 
     try {
       await login(form.email, form.password);
-      navigate("/dashboard");
+      navigate(from, { replace: true });
     } catch (error) {
       setError(error.response?.data?.message || "Login failed");
     } finally {
@@ -77,6 +90,16 @@ function Login() {
 
       <section className="auth-form-side">
         <form onSubmit={handleSubmit} className="auth-form">
+          <button
+            type="button"
+            onClick={handleBack}
+            aria-label="Go back"
+            className="mb-6 inline-flex items-center gap-1.5 rounded-lg border border-[#cfd4ca] bg-white px-3 py-1.5 text-xs font-semibold text-[#2b312c] transition hover:bg-[#f1f3ee] min-[681px]:hidden"
+          >
+            <ArrowLeft size={15} />
+            <span>Back</span>
+          </button>
+
           <span className="auth-eyebrow">WELCOME BACK</span>
           <h1>Sign in to SettleUp</h1>
           <p className="auth-subtitle">Pick up right where you left off.</p>
@@ -113,7 +136,10 @@ function Login() {
           </button>
 
           <p className="auth-switch">
-            New to SettleUp? <Link to="/register">Create an account</Link>
+            New to SettleUp?{" "}
+            <Link to="/register" state={location.state}>
+              Create an account
+            </Link>
           </p>
         </form>
 

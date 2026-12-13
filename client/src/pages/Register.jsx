@@ -1,15 +1,28 @@
 
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Wallet } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Wallet } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const from = location.state?.from
+    ? `${location.state.from.pathname}${location.state.from.search || ""}`
+    : "/dashboard";
+
+  const handleBack = () => {
+    if (window.history.state?.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate("/", { replace: true });
+    }
+  };
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -22,7 +35,7 @@ function Register() {
 
     try {
       await register(form.name, form.email, form.password);
-      navigate("/dashboard");
+      navigate(from, { replace: true });
     } catch (error) {
       setError(error.response?.data?.message || "Registration failed");
     } finally {
@@ -77,6 +90,16 @@ function Register() {
 
       <section className="auth-form-side">
         <form onSubmit={handleSubmit} className="auth-form">
+          <button
+            type="button"
+            onClick={handleBack}
+            aria-label="Go back"
+            className="mb-6 inline-flex items-center gap-1.5 rounded-lg border border-[#cfd4ca] bg-white px-3 py-1.5 text-xs font-semibold text-[#2b312c] transition hover:bg-[#f1f3ee] min-[681px]:hidden"
+          >
+            <ArrowLeft size={15} />
+            <span>Back</span>
+          </button>
+
           <span className="auth-eyebrow">GET STARTED</span>
           <h1>Create your account</h1>
           <p className="auth-subtitle">
@@ -127,7 +150,10 @@ function Register() {
           </button>
 
           <p className="auth-switch">
-            Already have an account? <Link to="/login">Sign in</Link>
+            Already have an account?{" "}
+            <Link to="/login" state={location.state}>
+              Sign in
+            </Link>
           </p>
         </form>
 

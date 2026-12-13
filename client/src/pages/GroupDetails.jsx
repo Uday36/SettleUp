@@ -97,7 +97,7 @@ function GroupDetails() {
 
     try {
       await deleteGroup(id);
-      navigate("/groups");
+      navigate("/groups", { replace: true });
     } catch (error) {
       setError(error.response?.data?.message || "Unable to delete group");
     }

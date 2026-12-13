@@ -591,13 +591,16 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 48px 28px;
+  justify-content: flex-start;
+  padding: 40px 28px 32px;
 }
 
 .auth-form {
   width: 100%;
   max-width: 390px;
+  margin-top: auto;
+  margin-bottom: auto;
+  padding-bottom: 4vh;
 }
 
 .auth-form h1 {
@@ -701,9 +704,10 @@
 }
 
 .auth-legal {
-  margin-top: auto;
+  margin-top: 16px;
   color: #646a62;
   font-size: 10px;
+  text-align: center;
 }
 
 /* Small details and responsive behavior */
@@ -798,11 +802,12 @@
 
   .auth-form-side {
     min-height: 100vh;
-    padding: 35px 24px;
+    padding: 32px 24px 28px;
   }
 
   .auth-form {
-    max-width: 420px;
+    max-width: 390px;
+    padding-bottom: 3vh;
   }
 
   .auth-form h1 {
@@ -810,7 +815,7 @@
   }
 
   .auth-legal {
-    margin-top: 55px;
+    margin-top: 24px;
   }
 }
 
