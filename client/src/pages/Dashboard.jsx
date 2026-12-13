@@ -54,12 +54,10 @@ function Dashboard() {
   const recentActivity = data?.recentActivity || [];
   const currentUserId = String(user?.id || user?._id || "");
   const firstName = user?.name?.trim().split(/\s+/)[0] || "there";
-  const totalCashflow =
-    (summary?.paidByMePaise || 0) + (summary?.mySharePaise || 0);
-  const paidRatio =
-    totalCashflow > 0
-      ? Math.round(((summary?.paidByMePaise || 0) / totalCashflow) * 100)
-      : 50;
+  const settlementProgress = Math.min(
+    100,
+    Math.max(0, summary?.settlementProgressPercent ?? 0)
+  );
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -166,10 +164,17 @@ function Dashboard() {
                       : "You are settled"}
                 </p>
 
-                <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#415045]">
+                <div
+                  role="progressbar"
+                  aria-label="Settlement progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(settlementProgress)}
+                  className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#415045]"
+                >
                   <div
-                    className="h-full rounded-full bg-[#86efac] transition-all duration-500"
-                    style={{ width: `${paidRatio}%` }}
+                    className="h-full rounded-full bg-[#4ade80] transition-all duration-500"
+                    style={{ width: `${settlementProgress}%` }}
                   />
                 </div>
 

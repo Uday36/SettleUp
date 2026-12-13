@@ -3,7 +3,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 function ProtectedRoute() {
-  const { user, loading } = useAuth();
+  const { user, loading, loggingOut } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -14,7 +14,13 @@ function ProtectedRoute() {
     );
   }
 
-  return user ? (
+  if (loggingOut) {
+    return <Navigate to="/" replace />;
+  }
+
+  const hasToken = Boolean(localStorage.getItem("token"));
+
+  return user && hasToken ? (
     <Outlet />
   ) : (
     <Navigate to="/login" state={{ from: location }} replace />

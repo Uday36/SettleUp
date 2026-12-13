@@ -173,14 +173,7 @@ function AppLayout() {
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="sidebar-note">
-            <span className="sidebar-note-icon">
-              <Sparkles size={15} />
-            </span>
-            <p>
-              Good company, clear expenses. Keep your shared moments simple.
-            </p>
-          </div>
+          
 
           {avatarError && (
             <p className="mt-2 rounded-lg bg-[#fef2f2] px-2.5 py-1.5 text-[11px] font-medium text-[#b91c1c]">

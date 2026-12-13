@@ -29,6 +29,7 @@ const computeGroupFinancialStats = (
     return {
       paidByMePaise: expensePaidByMePaise + appliedSentPaise,
       netBalancePaise: rawBalancePaise + appliedSentPaise,
+      settledAmountPaise: appliedSentPaise,
     };
   }
 
@@ -40,12 +41,14 @@ const computeGroupFinancialStats = (
     return {
       paidByMePaise: expensePaidByMePaise - appliedReceivedPaise,
       netBalancePaise: rawBalancePaise - appliedReceivedPaise,
+      settledAmountPaise: appliedReceivedPaise,
     };
   }
 
   return {
     paidByMePaise: expensePaidByMePaise,
     netBalancePaise: 0,
+    settledAmountPaise: 0,
   };
 };
 
@@ -188,6 +191,9 @@ const getDashboardSummary = async (req, res) => {
       mySharePaise: 0,
       netBalancePaise: 0,
       pendingPayments: 0,
+      settledPaise: 0,
+      unsettledPaise: 0,
+      settlementProgressPercent: 0,
     };
 
     const groupSummaries = groups.map((group) => {
@@ -207,6 +213,7 @@ const getDashboardSummary = async (req, res) => {
       const {
         paidByMePaise: groupPaidByMePaise,
         netBalancePaise: groupNetBalancePaise,
+        settledAmountPaise: groupSettledPaise,
       } = computeGroupFinancialStats(
         exp.paidByMePaise,
         exp.mySharePaise,
@@ -220,6 +227,8 @@ const getDashboardSummary = async (req, res) => {
       summary.mySharePaise += exp.mySharePaise;
       summary.netBalancePaise += groupNetBalancePaise;
       summary.pendingPayments += set.pendingPayments;
+      summary.settledPaise += groupSettledPaise;
+      summary.unsettledPaise += Math.abs(groupNetBalancePaise);
 
       return {
         _id: group._id,
@@ -234,6 +243,17 @@ const getDashboardSummary = async (req, res) => {
         pendingPayments: set.pendingPayments,
       };
     });
+
+    const totalSettlementFlowPaise =
+      summary.settledPaise + summary.unsettledPaise;
+    summary.settlementProgressPercent =
+      summary.settledPaise > 0 && totalSettlementFlowPaise > 0
+        ? Math.min(
+            100,
+            Math.round((summary.settledPaise / totalSettlementFlowPaise) * 10000) /
+              100
+          )
+        : 0;
 
     const payload = {
       summary,

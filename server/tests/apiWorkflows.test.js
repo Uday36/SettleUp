@@ -781,6 +781,75 @@ describe("SettleUp API & Financial Workflows", () => {
     await apiCall("DELETE", `/groups/${g2Id}`, charlie.token);
   });
 
+  it("calculates Dashboard settlementProgressPercent accurately across 0%, 25%, 50%, 75%, 100% and excludes pending/cancelled settlements", async () => {
+    const emptyDash = await apiCall("GET", "/dashboard/summary", outsider.token);
+    assert.equal(emptyDash.status, 200);
+    assert.equal(emptyDash.data.data.summary.settlementProgressPercent, 0);
+
+    const gRes = await apiCall("POST", "/groups", alice.token, {
+      name: `Progress Group ${Date.now()}`,
+    });
+    assert.equal(gRes.status, 201);
+    const pgId = String(gRes.data.group._id);
+    createdGroupIds.push(pgId);
+
+    const addOutsider = await apiCall("POST", `/groups/${pgId}/members`, alice.token, {
+      email: outsider.email,
+    });
+    assert.equal(addOutsider.status, 200);
+
+    // Alice pays ₹8,000 equally with Outsider -> Outsider owes ₹4,000 (400000p)
+    const expRes = await apiCall("POST", `/groups/${pgId}/expenses`, alice.token, {
+      title: "Group Booking",
+      amountPaise: 800000,
+      paidBy: alice.id,
+      splitType: "equal",
+      participants: [{ user: alice.id }, { user: outsider.id }],
+    });
+    assert.equal(expRes.status, 201);
+
+    // 0% settled initially
+    let dash = await apiCall("GET", "/dashboard/summary", outsider.token);
+    assert.equal(dash.data.data.summary.settlementProgressPercent, 0);
+
+    // Pending settlement (₹1,000) must NOT increase progress
+    const p1 = await apiCall("POST", `/groups/${pgId}/settlements`, outsider.token, {
+      to: alice.id,
+      amountPaise: 100000,
+    });
+    assert.equal(p1.status, 201);
+    dash = await apiCall("GET", "/dashboard/summary", outsider.token);
+    assert.equal(dash.data.data.summary.settlementProgressPercent, 0);
+
+    // Cancelled settlement (₹1,000) must NOT increase progress
+    const c1 = await apiCall("PATCH", `/settlements/${p1.data.data._id}/cancel`, outsider.token);
+    assert.equal(c1.status, 200);
+    dash = await apiCall("GET", "/dashboard/summary", outsider.token);
+    assert.equal(dash.data.data.summary.settlementProgressPercent, 0);
+
+    // Confirm 4 increments of ₹1,000 -> 25%, 50%, 75%, 100%
+    for (const expectedPercent of [25, 50, 75, 100]) {
+      const s = await apiCall("POST", `/groups/${pgId}/settlements`, outsider.token, {
+        to: alice.id,
+        amountPaise: 100000,
+      });
+      assert.equal(s.status, 201);
+      const conf = await apiCall("POST", `/settlements/${s.data.data._id}/confirm`, alice.token);
+      assert.equal(conf.status, 200);
+
+      dash = await apiCall("GET", "/dashboard/summary", outsider.token);
+      assert.equal(dash.data.data.summary.settlementProgressPercent, expectedPercent);
+    }
+
+    const aliceDash = await apiCall("GET", "/dashboard/summary", alice.token);
+    assert.equal(aliceDash.data.data.summary.settlementProgressPercent, 100);
+
+    // Clean up expenses and group
+    await apiCall("DELETE", `/expenses/${expRes.data.expense._id}`, alice.token);
+    await apiCall("DELETE", `/groups/${pgId}`, alice.token);
+    await apiCall("DELETE", `/groups/${pgId}`, outsider.token);
+  });
+
   it("enforces 90-day activity retention, automatic cleanup without touching financial records, Overview limit 5, and Activity pagination (20/page)", async () => {
     // Confirm MongoDB TTL index is configured for 90 days (7776000s)
     const ttlIndexes = Activity.schema.indexes().filter(
